@@ -103,7 +103,10 @@ function thumbInto(img, ship, seed) {
     if (!v) return;
     try {
       await quiet(() => v.load(src));
+      // One renderer draws every card, and the ships are not remotely the same size, so it is
+      // stood back to suit each one in turn rather than left at whatever the last card wanted.
       v.view('three');
+      v.fit();
       // wait on the textures this ship actually asked for, rather than on a guessed delay
       await v.settled(900);
       const url = v.snapshot('image/webp');

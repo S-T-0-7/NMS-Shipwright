@@ -215,6 +215,11 @@
     canvas.addEventListener('dblclick', () => { reset(); setAuto(true); });
 
     v.view = name => { setAuto(false); [v.yaw, v.pitch] = {front: [0, .05], side: [Math.PI / 2, .05], top: [0, 1.5], back: [Math.PI, .1], three: [-2.4, .35]}[name]; need(); };
+    /* Stand far enough back for whatever is loaded now, without disturbing the angle. A viewer
+       that shows one ship after another has to be told, because load() fits only the first:
+       ships run from a 6-unit fighter to a 5000-unit capital freighter, and a freighter drawn
+       at a fighter's distance is a photograph of one hull panel. */
+    v.fit = () => { v.dist = v.radius * 2.6; need(); };
     v.spin = on => setAuto(on ?? !v.auto);
     v.setPose = on => { v.posed = on; return v.srcUrl ? v.load(v.srcUrl) : null; };  // flying vs landed
     v.destroy = () => { v.alive = false; letGo(); gl.getExtension('WEBGL_lose_context')?.loseContext(); };
