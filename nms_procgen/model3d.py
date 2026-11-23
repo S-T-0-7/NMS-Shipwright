@@ -59,6 +59,28 @@ MAT_CLASSES = (("glass", re.compile(r"GLASS|CANOPY|WINDOW|SCREEN|COCKPITTRANS|TR
                ("paint", re.compile(r"PRIMARY")),
                ("metal", re.compile(r"METAL|TRIM|CHROME|GUN|ENGINE|PIPING|INTERIOR|MECH")),
                ("dark", re.compile(r"RUBBER|DARK|BLACK|GRILL|VENT|UNDERCOAT")))
+#  A multi-tool is a gun made of trim, so the spacecraft rules above read it exactly wrong: GUN
+#  and TRIM mean "bare metal fitting" on a ship and "the painted body" on a tool, which left the
+#  two largest surfaces of every multi-tool drawn in flat grey. The game paints both -- its own
+#  texture lists say so: MULTITOOLBASE carries PAINT1 and PAINT2 off the Paint palette, and
+#  MULTITOOLTRIM carries BASE1 and PAINTALT off it too, with an Undercoat coating. So a material
+#  living under the multi-tool folder is judged by these first, and only falls through to the
+#  spacecraft rules for anything they do not name.
+TOOL_DIR = re.compile(r"[\\/]WEAPONS[\\/]MULTITOOL[\\/]")
+TOOL_CLASSES = (("glass", re.compile(r"GLASS|SCREEN|TRANS_")),
+                ("light", re.compile(r"LIGHT|GLOW|EMIS|LASER|SCANLINE|SCROLLING")),
+                # the trim takes the tool's other paint, which is what "secondary" means here
+                ("secondary", re.compile(r"TRIM|SECONDARY|TERTIARY")),
+                ("paint", re.compile(r"GUNBASE|MULTITOOLBASE|STAFF_MAT|BASE_MAT|PRIMARY")),
+                ("dark", re.compile(r"RUBBER|DARK|BLACK|GRILL|VENT|UNDERCOAT|STRAP")),
+                ("metal", re.compile(r"METALDETAIL|CHROME|PIPING|MECH")))
+
+
+def _classes_for(name: str):
+    """The rules to judge a material by: a multi-tool's own, else the spacecraft ones."""
+    return TOOL_CLASSES if TOOL_DIR.search(name) else MAT_CLASSES
+
+
 LOD_SUFFIX = re.compile(r"LOD(\d)$", re.I)
 DECAL_NAMES = re.compile(r"DECAL|SHADOW|MASKMAT|DEPTHMASK")  # skipped when judging by name only
 EFFECTS = re.compile(r"[\\/]SHIELDS[\\/]|ENERGYSHIELD|SHIELDSPHERE|SHIELDIMPACT|PLAYERSHIELD"
@@ -88,10 +110,11 @@ def _material_class(material: str):
 
 def name_class(material: str) -> str:
     """Colour group from the material's name alone (used when the material file cannot be trusted)."""
-    name = os.path.basename(material.replace("\\", "/")).upper()
+    full = material.replace("\\", "/").upper()
+    name = os.path.basename(full)
     if DECAL_NAMES.search(name):
         return "skip"
-    for cls, rx in MAT_CLASSES:
+    for cls, rx in _classes_for(full):
         if rx.search(name):
             return "glow" if cls == "light" else cls
     return "paint"
@@ -108,8 +131,9 @@ def mat_class(material: str) -> str:
         return "glow"
     if kind in MAT_GLASS:
         return "glass"
-    name = os.path.basename(material.replace("\\", "/")).upper()
-    for cls, rx in MAT_CLASSES:
+    full = material.replace("\\", "/").upper()
+    name = os.path.basename(full)
+    for cls, rx in _classes_for(full):
         if rx.search(name):
             return "glow" if cls == "light" and kind is None else cls
     return "paint"

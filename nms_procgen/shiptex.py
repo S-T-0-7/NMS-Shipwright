@@ -42,7 +42,7 @@ def _layouts():
 
 @functools.lru_cache(maxsize=1)
 def _materials_dir():
-    return textures._dir("materials", "models/common/spacecraft/*.material.mbin",
+    return textures._dir("materials", [d + "/*.material.mbin" for d in textures.DRAWN],
                          "NMSARC.MetadataEtc.pak")
 
 

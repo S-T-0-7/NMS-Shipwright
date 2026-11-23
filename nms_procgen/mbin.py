@@ -6,20 +6,36 @@ import struct
 _BUNDLED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "gamedata")
 
 
-@functools.lru_cache(maxsize=1)
-def gamedata_dir() -> str:
-    """Folder holding the ship part descriptions.
+#  The procedural things this tool can take apart, and where each one's descriptions live. A
+#  checked-out source tree may carry a copy of a folder, which is used as it stands; anything it
+#  does not have is copied out of the player's own No Man's Sky the first time it is needed.
+#  Checked per folder rather than once for "models", because a tree holding the spacecraft and
+#  nothing else used to be taken as holding everything.
+TREES = {
+    "spacecraft": "models/common/spacecraft",
+    "multitool": "models/common/weapons/multitool",
+}
 
-    Nothing from the game is shipped with this tool: the descriptions are copied out of the
-    player's own No Man's Sky the first time they are needed (and again after a game update).
-    A checked-out source tree may have its own copy, which is used as-is.
-    """
-    if os.path.isdir(os.path.join(_BUNDLED, "models")):
+
+@functools.lru_cache(maxsize=None)
+def gamedata_dir(tree: str = "spacecraft") -> str:
+    """Folder holding the part descriptions of `tree` (see TREES)."""
+    sub = TREES[tree]
+    if os.path.isdir(os.path.join(_BUNDLED, *sub.split("/"))):
         return _BUNDLED
     from nms_save import gamefiles
     return gamefiles.extract(os.path.join(gamefiles.CACHE, "gamedata"),
-                             ["models/common/spacecraft/*.descriptor.mbin"], "NMSARC.EntitySceneMBIN.pak",
+                             [sub + "/*.descriptor.mbin"], "NMSARC.EntitySceneMBIN.pak",
                              keep_dirs=True)
+
+
+def tree_of(path: str) -> str:
+    """Which TREES folder a game path belongs to."""
+    low = path.replace("\\", "/").lower()
+    for name, sub in TREES.items():
+        if low.startswith(sub):
+            return name
+    return "spacecraft"
 
 
 def __getattr__(name):  # GAMEDATA stays as a name, but is looked up when used
@@ -66,7 +82,7 @@ def _model_list(b, pos, root_hash):
 @functools.lru_cache(maxsize=None)
 def ref_to_descriptor(ref, gamedata=None):
     """'MODELS/.../X.SCENE.MBIN' -> local path of its X.DESCRIPTOR.MBIN, or None."""
-    gamedata = gamedata or gamedata_dir()
+    gamedata = gamedata or gamedata_dir(tree_of(ref))
     p = ref.lower().replace("/", os.sep)
     if not p.endswith(".scene.mbin"):
         return None
@@ -78,7 +94,7 @@ def ref_to_descriptor(ref, gamedata=None):
 def load_descriptor(path, gamedata=None):
     """Parse a descriptor file (absolute, or relative to gamedata). Cached; don't mutate."""
     if not os.path.isabs(path):
-        path = os.path.join(gamedata or gamedata_dir(), path)
+        path = os.path.join(gamedata or gamedata_dir(tree_of(path)), path)
     with open(path, "rb") as f:
         b = f.read()
     return _model_list(b, 0x20, _u32(b, 12))

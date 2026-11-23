@@ -24,7 +24,8 @@ STATIC = os.path.join(os.path.dirname(__file__), "static")
 
 SHIP_LABELS = {"fighter": "Fighter", "hauler": "Hauler", "explorer": "Explorer", "shuttle": "Shuttle",
                "exotic": "Exotic", "living": "Living Ship", "solar": "Solar", "sentinel": "Sentinel",
-               "freighter": "Freighter", "capital_freighter": "Capital Freighter"}
+               "freighter": "Freighter", "capital_freighter": "Capital Freighter",
+               "multitool": "Multi-tool", "staff": "Staff"}
 
 
 SHIP_MODELS = {k: "MODELS/" + v[len("models/"):].upper().replace(".DESCRIPTOR.MBIN", ".SCENE.MBIN")

@@ -255,7 +255,31 @@
 
   <section class="page" id="page-multitools">
     <h2>Multi-tools</h2>
+    <h3>Your multi-tools</h3>
     <div class="ulist" id="uTools"><span class="muted">Loading...</span></div>
+    <h3>Build a multi-tool</h3>
+    <p class="muted" style="max-width:900px;margin-top:0">The same thing the Designer does for ships, for the tool in your hands. Pick the
+      parts you want and the tool hunts through seeds until one of them grows exactly that. Everything offered here comes out of the game's
+      own description of how a multi-tool is put together, so whatever you end up with is one the game could have given you.</p>
+    <div class="card" style="padding:12px">
+      <div class="row"><label class="muted">Kind</label><select id="mbShip"></select>
+        <button class="btn ghost" id="mbReset" data-icon="spin">Reset</button>
+        <span style="flex:1"></span>
+        <label class="muted">Any seed</label><input id="mbSeed" class="mono" placeholder="0x1234ABCD..." style="width:220px">
+        <button class="btn" id="mbRoll" data-icon="dice">Random</button><button class="btn" id="mbSee">Preview</button></div>
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="card" style="padding:12px"><div class="tree" id="mbTree"><span class="muted">Loading...</span></div></div>
+      <div>
+        <div class="card hero" id="mbPreview"><span class="muted">Pick parts to preview</span></div>
+        <div class="row" style="margin-top:12px"><button class="btn primary" id="mbFind" data-icon="search">Find a seed with these parts</button>
+          <button class="btn" id="mbStop" disabled data-icon="stop">Stop</button></div>
+        <div class="row" style="margin-top:8px"><label class="muted">Put it on</label><select id="mbTarget"></select>
+          <button class="btn primary" id="mbUse" hidden data-icon="check">Use this seed</button></div>
+        <p class="muted" id="mbStatus" style="margin:8px 0 0"></p>
+      </div>
+    </div>
+    <div class="results" id="mbResults" style="margin-top:12px"></div>
   </section>
 
   <section class="page" id="page-companions">

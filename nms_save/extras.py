@@ -155,10 +155,22 @@ def multitools(readable) -> list[dict]:
     return out
 
 
-def edit_multitool(readable, index: int, name=None, seed=None, cls=None):
+#  Which model file each designable multi-tool is, as the save spells it. Changing this is what
+#  turns a pistol into a staff; the seed alone only reshapes whatever kind it already is.
+TOOL_MODELS = {
+    "multitool": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
+    "staff": "MODELS/COMMON/WEAPONS/MULTITOOL/STAFFMULTITOOL.SCENE.MBIN",
+}
+
+
+def edit_multitool(readable, index: int, name=None, seed=None, cls=None, model=None):
     m = _ps(readable)["Multitools"][index]
     if name is not None:
         m["Name"] = name[:31]
+    if model is not None:
+        if model not in TOOL_MODELS:
+            raise ValueError("model must be one of: " + ", ".join(TOOL_MODELS))
+        m.setdefault("Resource", {})["Filename"] = TOOL_MODELS[model]
     if seed is not None:
         s = f"0x{int(str(seed), 0) & (1 << 64) - 1:016X}"
         m["Seed"] = [True, s]
