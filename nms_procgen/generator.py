@@ -27,6 +27,14 @@ ROOTS = {
     "sentinel": _SC + "sentinelship/sentinelship_proc.descriptor.mbin",
     "freighter": _SC + "industrial/freighter_proc.descriptor.mbin",
     "capital_freighter": _SC + "industrial/capitalfreighter_proc.descriptor.mbin",
+    # Not a ship, but built the same way out of the same kind of description, so the tree, the
+    # generator, the preview and the seed search all take it without knowing the difference.
+    "multitool": "models/common/weapons/multitool/multitool.descriptor.mbin",
+    # The staff is the only other one with a real tree behind it: 9 groups and 31 options
+    # against the standard tool's 103 and 291. The rest of the game's multi-tools -- royal,
+    # sentinel, atlas, swarm, retro, grub cannon -- carry one option per group or fewer, so
+    # their shape is fixed and there is nothing in them to design.
+    "staff": "models/common/weapons/multitool/staffmultitool.descriptor.mbin",
 }
 
 

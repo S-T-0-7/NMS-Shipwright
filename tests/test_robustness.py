@@ -1374,5 +1374,199 @@ class WhoIsAboardTheFreighter(unittest.TestCase):
             self.assertEqual(locate.unpack_ua(at)["galaxy"], 0)
 
 
+class MultiToolsGenerateLikeShips(unittest.TestCase):
+    """A multi-tool is grown from a seed the same way a ship is, out of the same kind of file.
+
+    That is the whole reason the Designer's machinery works on one, so it is worth holding in
+    place: if the part tree, the generator or the geometry stopped taking a multi-tool, the
+    builder on the Multi-tools page would quietly have nothing behind it.
+    """
+
+    def setUp(self):
+        from nms_save import gamepath
+        try:
+            gamepath.require()
+        except Exception as e:
+            self.skipTest(f"game files not available: {e}")
+
+    def test_both_designable_tools_are_known_to_the_generator(self):
+        from nms_procgen import ROOTS
+        for kind in ("multitool", "staff"):
+            self.assertIn(kind, ROOTS, f"{kind} is not a thing the generator can grow")
+            self.assertIn("weapons/multitool", ROOTS[kind])
+
+    def test_a_seed_grows_a_whole_tool_out_of_the_games_own_parts(self):
+        from nms_procgen import explain
+        for seed in ("0x1", "0xDEADBEEF"):
+            groups = list(explain(seed, "multitool"))
+            self.assertGreater(len(groups), 8, f"{seed} grew almost nothing")
+            ids = {pid for _, _, pid, _, _ in groups}
+            # the pieces a multi-tool is actually made of, not ship parts under another name
+            self.assertTrue(any(i.startswith("_BARREL_") for i in ids), ids)
+            self.assertTrue(any(i.startswith("_GRIP_") or i.startswith("_SGRIP_") for i in ids), ids)
+
+    def test_two_seeds_do_not_make_the_same_tool(self):
+        from nms_procgen import generate
+        a = {pid for _, pid in generate("0x1", "multitool")}
+        b = {pid for _, pid in generate("0xDEADBEEF", "multitool")}
+        self.assertNotEqual(a, b)
+
+    def test_a_tool_draws_as_a_handheld_thing_not_a_starship(self):
+        """Scale is the quick tell that the right geometry was found: a multi-tool is well
+        under a metre, where the smallest ship is several."""
+        from nms_procgen import model3d
+        for kind, longest in (("multitool", 1.5), ("staff", 5.0)):
+            m = model3d.ship_model("0xDEADBEEF", kind)
+            self.assertTrue(m["groups"], f"{kind} drew nothing")
+            lo, hi = m["bounds"]
+            span = max(hi[i] - lo[i] for i in range(3))
+            self.assertGreater(span, 0.1, f"{kind} came out with no size at all")
+            self.assertLess(span, longest, f"{kind} is {span:.1f} across -- that is ship-sized")
+
+    def test_a_staff_is_the_long_one(self):
+        from nms_procgen import model3d
+        def length(kind):
+            lo, hi = model3d.ship_model("0x1", kind)["bounds"]
+            return max(hi[i] - lo[i] for i in range(3))
+        self.assertGreater(length("staff"), length("multitool") * 2)
+
+    def test_the_designer_does_not_offer_what_does_not_go_in_a_ship_slot(self):
+        """The Designer ends in "put this in slot N". A tool and a freighter end elsewhere."""
+        from webapp.routes.designer import NOT_FLOWN
+        for kind in ("multitool", "staff", "freighter", "capital_freighter"):
+            self.assertIn(kind, NOT_FLOWN)
+
+    def test_the_fixed_shaped_tools_are_left_out_on_purpose(self):
+        """Royal, sentinel, atlas and the rest carry one option per group, so there is nothing
+        in them to design. If the game ever gives them a real tree this will say so."""
+        from nms_procgen import mbin
+        base = "models/common/weapons/multitool/"
+
+        def size(name):
+            def count(nodes):
+                g = o = 0
+                for grp in nodes:
+                    g += 1
+                    for opt in grp["opts"]:
+                        o += 1
+                        for kid in opt.get("kids") or []:
+                            a, b = count(kid)
+                            g += a
+                            o += b
+                return g, o
+            return count(mbin.load_descriptor(base + name + ".descriptor.mbin"))
+
+        self.assertGreater(size("multitool")[1], 200)
+        self.assertGreater(size("staffmultitool")[1], 20)
+        for fixed in ("royalmultitool", "sentinelmultitool", "atlasmultitool", "retromultitool"):
+            self.assertLess(size(fixed)[1], 10, f"{fixed} has grown a tree worth offering")
+
+
+class AMultiToolIsPaintedNotPlated(unittest.TestCase):
+    """The spacecraft naming rules read a multi-tool exactly wrong, and it showed.
+
+    A ship's GUN and TRIM are bare metal fittings. A multi-tool is a gun made of trim, so its
+    two biggest surfaces -- GUNBASE_MAT and MULTITOOLTRIM_MAT -- were both drawn flat grey,
+    and every tool came out the same colour whatever its seed. The game's own texture lists say
+    otherwise: MULTITOOLBASE carries PAINT1 and PAINT2 off the Paint palette.
+    """
+
+    def setUp(self):
+        from nms_save import gamepath
+        try:
+            gamepath.require()
+        except Exception as e:
+            self.skipTest(f"game files not available: {e}")
+        from nms_procgen import model3d, textures
+        self.m, self.t = model3d, textures
+
+    def test_the_body_and_the_trim_both_take_paint(self):
+        mats = {os.path.basename(x): x for x in self.t.ship_materials("0xDEADBEEF", "multitool")}
+        self.assertEqual(self.m.mat_class(mats["GUNBASE_MAT.MATERIAL.MBIN"]), "paint",
+                         "the tool's own body is painted, not plated")
+        self.assertEqual(self.m.mat_class(mats["MULTITOOLTRIM_MAT.MATERIAL.MBIN"]), "secondary",
+                         "the trim takes the tool's other paint")
+
+    def test_a_tool_is_drawn_in_two_colours_the_way_the_game_gives_it(self):
+        for seed in ("0x1", "0xDEADBEEF", "0xCAFEBABE"):
+            classes = {k[0] for k in self.m.ship_model(seed, "multitool")["groups"]}
+            self.assertIn("paint", classes, seed)
+            self.assertIn("secondary", classes, f"{seed}: only one paint colour reaches the tool")
+
+    def test_the_seed_really_changes_the_colours(self):
+        """It used to not matter which seed you asked for: every tool came out the same grey."""
+        seen = set()
+        for seed in ("0x1", "0xDEADBEEF", "0xCAFEBABE"):
+            look = self.t.ship_look(seed, "multitool")["colours"]
+            seen.add((tuple(look["primary"]["rgb"]), tuple(look["secondary"]["rgb"])))
+        self.assertEqual(len(seen), 3, "three seeds gave fewer than three colour schemes")
+
+    def test_no_ship_material_can_reach_the_multi_tool_rules(self):
+        """The rules are scoped by folder, which is what keeps a well-tested ship untouched."""
+        from nms_procgen.generator import ROOTS
+        checked = 0
+        for ship in [k for k in ROOTS if k not in ("multitool", "staff")]:
+            for mat in self.t.ship_materials("0xDEADBEEF", ship):
+                checked += 1
+                self.assertIsNone(self.m.TOOL_DIR.search(mat.replace("\\", "/").upper()),
+                                  f"{ship}: {mat} would be judged as a multi-tool")
+        self.assertGreater(checked, 200, "hardly any ship materials were checked")
+
+    def test_a_tool_is_not_drawn_twice_over_itself(self):
+        import numpy as np
+        from collections import Counter
+        for kind in ("multitool", "staff"):
+            meshes = self.m.ship_meshes("0xDEADBEEF", kind)
+            self.assertTrue(meshes, f"{kind} drew nothing")
+            seen = Counter((g, h, np.round(w, 4).tobytes()) for g, h, w, c, *rest in meshes)
+            twice = [k[0] for k, n in seen.items() if n > 1]
+            self.assertFalse(twice, f"{kind} draws these on top of themselves: {twice[:3]}")
+
+
+class ReshapingAMultiTool(unittest.TestCase):
+    """Writing a built tool back: the seed decides the shape, the model decides the kind."""
+
+    @staticmethod
+    def _save():
+        return {"BaseContext": {"PlayerStateData": {"ActiveMultioolIndex": 0, "Multitools": [
+            {"Name": "Mine", "Seed": [True, "0xABC"], "Layout": {"Seed": [True, "0xABC"]},
+             "Resource": {"Filename": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN"},
+             "Store": {"Class": {"InventoryClass": "S"}, "Slots": [1], "ValidSlotIndices": [1, 2]}}]}}}
+
+    def test_a_new_seed_reshapes_the_tool_and_leaves_the_rest_alone(self):
+        from nms_save import extras
+        d = self._save()
+        extras.edit_multitool(d, 0, seed="0x1234")
+        m = d["BaseContext"]["PlayerStateData"]["Multitools"][0]
+        self.assertEqual(m["Seed"], [True, "0x0000000000001234"])
+        self.assertEqual(m["Layout"]["Seed"], m["Seed"], "the layout seed follows the tool's")
+        self.assertEqual(m["Name"], "Mine")
+        self.assertEqual(m["Store"]["Class"]["InventoryClass"], "S")
+        self.assertEqual(m["Store"]["ValidSlotIndices"], [1, 2])
+
+    def test_changing_the_kind_writes_the_other_model(self):
+        from nms_save import extras
+        d = self._save()
+        extras.edit_multitool(d, 0, model="staff")
+        self.assertEqual(d["BaseContext"]["PlayerStateData"]["Multitools"][0]["Resource"]["Filename"],
+                         extras.TOOL_MODELS["staff"])
+
+    def test_an_unknown_kind_is_refused_rather_than_written(self):
+        from nms_save import extras
+        d = self._save()
+        with self.assertRaises(ValueError):
+            extras.edit_multitool(d, 0, model="royal")
+        self.assertEqual(d["BaseContext"]["PlayerStateData"]["Multitools"][0]["Resource"]["Filename"],
+                         extras.TOOL_MODELS["multitool"], "a refused model must not be half-written")
+
+    def test_every_model_this_offers_is_a_kind_the_generator_can_grow(self):
+        from nms_save import extras
+        from nms_procgen import ROOTS
+        for kind, path in extras.TOOL_MODELS.items():
+            self.assertIn(kind, ROOTS)
+            self.assertEqual(path.lower().replace("models/", "", 1).replace(".scene.mbin", ""),
+                             ROOTS[kind].replace("models/", "", 1).replace(".descriptor.mbin", ""))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

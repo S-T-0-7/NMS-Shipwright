@@ -75,6 +75,7 @@ async function loadMultitools() {
   $$('[data-mt]').forEach(b => b.onclick = () => { const i = b.dataset.mt;
     extrasAct({action: 'multitool', index: +i, name: $('#mt_n' + i).value, seed: $('#mt_s' + i).value, class: $('#mt_c' + i).value}, 'Multi-tool saved.'); });
   $$('[data-mtr]').forEach(b => b.onclick = () => { $('#mt_s' + b.dataset.mtr).value = randomSeed(); });
+  await loadToolBuilder();
 }
 
 async function loadCompanions() {
@@ -87,6 +88,122 @@ async function loadCompanions() {
   $$('[data-pt]').forEach(b => b.onclick = () => { const i = b.dataset.pt;
     extrasAct({action: 'companion', index: +i, name: $('#pt_n' + i).value, scale: +$('#pt_s' + i).value}, 'Companion saved.'); });
 }
+
+/* ---- building a multi-tool ----------------------------------------------------------------
+   The ship Designer, pointed at the thing in your hands. A multi-tool is generated from a seed
+   exactly as a ship is -- the game describes how one goes together in the same kind of file --
+   so the part tree, the preview and the seed hunt are the same machinery. Nothing here can
+   invent a tool the game could not: the parts offered are the game's own, and the result is
+   always a real seed that grows them rather than a shape written straight into the save. */
+const MB = {job: null, timer: null, seed: null};
+
+async function loadToolBuilder() {
+  const sel = $('#mbTarget');
+  sel.innerHTML = (EXTRAS?.multitools || []).map(m =>
+    `<option value="${m.index}">${esc(m.name || m.model || 'Multi-tool')}${m.active ? ' (equipped)' : ''}</option>`).join('')
+    || '<option value="">No multi-tool in this save</option>';
+  if ($('#mbTree').dataset.built) return;     // the tree is read once and then kept
+  $('#mbTree').dataset.built = '1';
+  MB.types = await api('/api/multitool/types');
+  $('#mbShip').innerHTML = MB.types.map(t => `<option value="${esc(t.ship)}">${esc(t.label)}</option>`).join('');
+  await mbTree();
+}
+
+const mbKind = () => $('#mbShip').value || 'multitool';
+
+async function mbTree() {
+  const box = $('#mbTree');
+  box.innerHTML = '<span class="muted">Reading the parts...</span>';
+  const tree = await api('/api/design/tree?ship=' + mbKind());
+  box.innerHTML = '';
+  renderGroups(tree, box, mbPreview);
+  mbPreview();
+}
+
+function mbPreview() {
+  clearTimeout(MB.timer);
+  MB.timer = setTimeout(() => {
+    const parts = wantedIn('#mbTree'), box = $('#mbPreview');
+    $('#mbUse').hidden = true; MB.seed = null;
+    if (!parts.length) {
+      VIEWERS.mbPreview?.destroy(); delete VIEWERS.mbPreview;
+      box.classList.remove('v3d');
+      box.innerHTML = '<span class="muted">Nothing chosen yet. Pick a part and it appears here.</span>';
+      return;
+    }
+    show3d('mbPreview', modelUrl(mbKind(), 'parts=' + encodeURIComponent(parts.join(','))), null, head => {
+      if (head.groups.length) return;
+      VIEWERS.mbPreview?.destroy(); delete VIEWERS.mbPreview;
+      box.classList.remove('v3d');
+      box.innerHTML = '<span class="muted">These parts draw nothing on their own. Pick a few more rows and it appears.</span>';
+    });
+  }, 250);
+}
+
+function mbShowSeed(seed) {
+  if (!seed) throw new Error('Type a seed first.');
+  MB.seed = seed;
+  show3d('mbPreview', modelUrl(mbKind(), 'seed=' + encodeURIComponent(seed)));
+  $('#mbUse').hidden = false;
+  $('#mbStatus').textContent = `Showing seed ${seed}.`;
+}
+
+async function mbFind() {
+  const want = wantedIn('#mbTree');
+  if (!want.length) throw new Error('Pick at least one part first.');
+  const r = await post('/api/design/search', {ship: mbKind(), want, n: 5, seconds: 600});
+  MB.job = {id: r.job, ship: mbKind()};
+  $('#mbResults').innerHTML = '';
+  $('#mbFind').disabled = true; $('#mbStop').disabled = false;
+  mbPoll();
+}
+
+async function mbPoll() {
+  const j = await api('/api/jobs/' + MB.job.id);
+  $('#mbStatus').textContent = `${j.status}: tested ${Number(j.tested).toLocaleString()} seeds in `
+    + `${Number(j.seconds).toFixed(0)}s, found ${j.results.length}${j.error ? ' -- ' + j.error : ''}`;
+  const box = $('#mbResults');
+  if (box.children.length !== j.results.length) {
+    box.innerHTML = j.results.map(res => `<div class="card res">
+      <img class="thumb" data-thumb="${esc(MB.job.ship)}" data-seed="${esc(res.seed)}" alt="">
+      <div class="row" style="margin-top:6px;justify-content:space-between"><code>${esc(res.seed)}</code>
+        <button class="btn" data-mbseed="${esc(res.seed)}">Use this one</button></div></div>`).join('');
+    $$('#mbResults [data-mbseed]').forEach(b => b.onclick = () => guard(() => mbUse(b.dataset.mbseed)));
+    paintThumbs(box);
+  }
+  if (j.status === 'running') return void setTimeout(() => guard(mbPoll), 900);
+  $('#mbFind').disabled = false; $('#mbStop').disabled = true;
+}
+
+async function mbUse(seed) {
+  const index = $('#mbTarget').value;
+  if (index === '') throw new Error('There is no multi-tool in this save to put it on.');
+  const which = $('#mbTarget').selectedOptions[0].textContent.trim(), kind = mbKind();
+  const was = (EXTRAS?.multitools || []).find(m => m.index === +index);
+  // A staff and a pistol are different models, not two shapes of one. Reseeding the kind you
+  // already hold is the ordinary case; swapping kind rewrites the model file as well, and the
+  // game has not been watched doing that to an existing tool, so it is called out.
+  const swapping = was && (kind === 'staff') !== /staff/i.test(was.model || '');
+  if (!confirm(`Give "${which}" the seed ${seed}?\n\n` +
+    'Its shape and colours all change. Its name, class and everything installed in it stay as they are. ' +
+    'A backup is made first.' +
+    (swapping ? '\n\nThis also turns it into a ' + (kind === 'staff' ? 'staff' : 'standard multi-tool')
+      + '. That writes a different model into the save, which the game itself only does when it hands you a new '
+      + 'tool -- it should load, but check it in game before you rely on it.' : ''))) return;
+  await post('/api/extras', {path: S.path, action: 'multitool', index: +index, seed, model: kind});
+  toast('Multi-tool rebuilt. Backup made.');
+  EXTRAS = null;
+  await loadMultitools();
+}
+
+$('#mbShip').onchange = () => guard(mbTree);
+$('#mbReset').onclick = () => guard(mbTree);
+$('#mbRoll').onclick = () => { $('#mbSeed').value = randomSeed(); guard(async () => mbShowSeed($('#mbSeed').value)); };
+$('#mbSee').onclick = () => guard(async () => mbShowSeed($('#mbSeed').value.trim()));
+$('#mbSeed').onkeydown = e => { if (e.key === 'Enter') guard(async () => mbShowSeed($('#mbSeed').value.trim())); };
+$('#mbUse').onclick = () => guard(() => mbUse(MB.seed));
+$('#mbFind').onclick = () => guard(mbFind);
+$('#mbStop').onclick = () => MB.job && post(`/api/jobs/${MB.job.id}/cancel`, {});
 
 const REW = {group: 'expedition'};
 async function loadRewards() {

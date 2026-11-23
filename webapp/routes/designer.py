@@ -176,21 +176,31 @@ def api_model():
     return Response(data, mimetype="application/octet-stream", headers=cache)
 
 
-#  Freighters generate like any other ship and the part tree works for them, but a freighter is
-#  not a ship you fly and does not go in a ship slot, so the Designer -- which ends in "put this
-#  in slot N" -- does not offer them. They are built on the Fleet page, which ends in "make this
-#  my freighter". The tree, preview and seed search still take them; only this list leaves them out.
+#  These generate like any other ship and the part tree works for them, but none of them goes in
+#  a ship slot, so the Designer -- which ends in "put this in slot N" -- does not offer them. A
+#  freighter is built on the Fleet page and a multi-tool on the Multi-tools page, each ending in
+#  the thing it really does. The tree, preview and seed search still take them; only this list
+#  leaves them out.
 FREIGHTERS = ("freighter", "capital_freighter")
+TOOLS = ("multitool", "staff")
+NOT_FLOWN = FREIGHTERS + TOOLS
 
 
 @bp.route("/api/design/types")
 def api_design_types():
-    return jsonify([{"ship": k, "label": SHIP_LABELS.get(k, k)} for k in ROOTS if k not in FREIGHTERS])
+    return jsonify([{"ship": k, "label": SHIP_LABELS.get(k, k)} for k in ROOTS if k not in NOT_FLOWN])
 
 
 @bp.route("/api/freighter/types")
 def api_freighter_types():
     return jsonify([{"ship": k, "label": SHIP_LABELS.get(k, k)} for k in FREIGHTERS])
+
+
+@bp.route("/api/multitool/types")
+def api_multitool_types():
+    """The multi-tools with enough in them to design, and the model each one is in a save."""
+    from nms_save import extras
+    return jsonify([{"ship": k, "label": SHIP_LABELS.get(k, k), "model": extras.TOOL_MODELS[k]} for k in TOOLS])
 
 @functools.lru_cache(maxsize=None)
 def design_tree(ship):

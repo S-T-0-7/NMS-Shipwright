@@ -48,7 +48,8 @@ def api_extras():
     elif act in extras.UNLOCKS:
         r = extras.learn_all(opened.readable, act)
     elif act == "multitool":
-        extras.edit_multitool(opened.readable, int(b["index"]), b.get("name"), b.get("seed") or None, b.get("class"))
+        extras.edit_multitool(opened.readable, int(b["index"]), b.get("name"), b.get("seed") or None,
+                              b.get("class"), b.get("model") or None)
     elif act == "frigate":
         extras.edit_frigate(opened.readable, int(b["index"]), b.get("name"), b.get("class"), b.get("stats"),
                             bool(b.get("repair")), bool(b.get("reroll")))

@@ -38,7 +38,14 @@ TEX_DIR = os.path.join(CACHE, "shiptex")
 
 
 def _dir(sub, pattern, pak):
-    return gamefiles.extract(os.path.join(TEX_DIR, sub), [pattern], pak, keep_dirs=True)
+    return gamefiles.extract(os.path.join(TEX_DIR, sub),
+                             list(pattern) if isinstance(pattern, (list, tuple)) else [pattern],
+                             pak, keep_dirs=True)
+
+
+#  Everything the tool draws from the game's own models: the spacecraft, and the multi-tools,
+#  which are built the same way out of the same kind of parts.
+DRAWN = ("models/common/spacecraft", "models/common/weapons/multitool")
 
 
 def _game_path(folder, path):
@@ -263,7 +270,7 @@ def _scene_layouts():
 
 
 def _scene(path):
-    folder = _dir("scenes", "models/common/spacecraft/*.scene.mbin", "NMSARC.EntitySceneMBIN.pak")
+    folder = _dir("scenes", [d + "/*.scene.mbin" for d in DRAWN], "NMSARC.EntitySceneMBIN.pak")
     full = _game_path(folder, path)
     return read(full) if os.path.exists(full) else None
 
@@ -288,7 +295,7 @@ def _walk(b, o, keep, out, depth=0):
 @functools.lru_cache(maxsize=None)
 def material_lists(path):
     """{texture list path: number of samplers using it} for a material."""
-    folder = _dir("materials", "models/common/spacecraft/*.material.mbin", "NMSARC.MetadataEtc.pak")
+    folder = _dir("materials", [d + "/*.material.mbin" for d in DRAWN], "NMSARC.MetadataEtc.pak")
     full = _game_path(folder, path)
     if not os.path.exists(full):
         return {}
