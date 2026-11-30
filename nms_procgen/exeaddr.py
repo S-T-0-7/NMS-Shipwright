@@ -195,6 +195,38 @@ def _stop(img, addrs, name):
     return base + min(hits, key=lambda h: abs(h - off))
 
 
+#  How sure the owner-anchored search below has to be: the winning offset must be this many
+#  times more used than the next one, or we are guessing and say so instead.
+PG_MARGIN = 2
+
+
+def _pg_from_owner(img, owner):
+    """pg_off from the places that work out `owner + pg_off`, instead of from one instruction.
+
+    pg_off used to come off a `mov rcx,[rax+pg]` at a fixed spot inside planet_sentinels. The
+    2026-11 build does not have that instruction anywhere in the function -- it reaches the
+    planet data through an index now -- so reading it there stopped working and took the whole
+    star-system side of the tool down with it.
+
+    What the game still does, in dozens of places, is load the generator owner and add this
+    offset to it, which is the same thing the tool does with the answer. So the offset is read
+    off that pairing: the owner's own displacement, then an `add r64, imm32`. The planet block
+    is far and away the most added-to -- 31 sites against 8 for the next on the 2026-11 build --
+    and a clear margin is demanded rather than a bare majority, because a wrong offset here does
+    not fail, it quietly generates the wrong star systems.
+    """
+    import re
+    from collections import Counter
+    pat = re.compile(re.escape(struct.pack("<i", owner)) + rb"\x48\x81[\xc0-\xc7](....)", re.S)
+    tally = Counter(struct.unpack("<i", m.group(1))[0] for m in pat.finditer(img.text))
+    if not tally:
+        return None
+    ranked = tally.most_common(2)
+    if len(ranked) > 1 and ranked[0][1] < ranked[1][1] * PG_MARGIN:
+        return None
+    return ranked[0][0]
+
+
 def _disp(img, addrs, name):
     """disp32 of one instr: by offset if still there, else by sig."""
     fn, off, op, sig, at = DISPS[name]
@@ -240,7 +272,17 @@ def _find_all(path):
     a["app_ptr"] = img.rip_target(a[fn] + off, 3, 7)
     a["planet_flag"] = a["app_ptr"] + PLANET_FLAG_FROM_APP_PTR
     for k in DISPS:
+        if k == "pg_off":
+            continue            # needs owner_slot, so it is done after the loop
         a[k] = _disp(img, a, k)
+    try:                        # the old way first, so an exe that still has it is unchanged
+        a["pg_off"] = _disp(img, a, "pg_off")
+    except AddressError as e:
+        a["pg_off"] = _pg_from_owner(img, a["owner_slot"])
+        if a["pg_off"] is None:
+            raise AddressError("%s; and the owner-anchored search could not pick one either "
+                               "[%s]" % (e, _build(img))) from None
+        drift["pg_off"] = "read from what adds it to the generator owner, not its own instruction"
     for m in GEN_CALL.finditer(img.text):
         call = img.base + img.tva + m.end() - 1
         if img.rip_target(call, 1, 5) == a["gen"]:

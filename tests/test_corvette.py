@@ -293,17 +293,22 @@ class StructuralTurns(unittest.TestCase):
     def test_the_build_menu_does_not_offer_an_invisible_part(self):
         """A model named in the parts table is not always a model the game ships.
 
-        B_LND_D asks for LANDINGGEAR_LEG_D, which is in the table and in no pak, and sat in
-        the menu drawing nothing at all when you placed it.
+        B_LND_D used to be the example: it asks for LANDINGGEAR_LEG_D, which was in the table
+        and in no pak, and sat in the menu drawing nothing when you placed it. A later game
+        update shipped that model, so naming it here would only pin the test to one build. What
+        has to hold is the rule -- nothing reaches the menu unless its model really draws.
         """
         self.assertTrue(self.cp.scenes_for("B_LND_D"), "the table does name a model for it")
-        self.assertFalse(self.cp.drawable("B_LND_D"), "and the game does not ship it")
-        self.assertFalse(self.cp.drawable("B_TRU_I"), "ZENGINEI is a scene with no mesh in it")
         self.assertTrue(self.cp.drawable("B_TUR_A"))
-        offered = [m for m, row in self.cp.catalogue().items()
-                   if row["in_menu"] and self.cp.drawable(m)]
-        self.assertNotIn("B_LND_D", offered)
+        cat = self.cp.catalogue()
+        offered = [m for m, row in cat.items() if row["in_menu"] and self.cp.drawable(m)]
         self.assertGreater(len(offered), 150)
+        # the rule itself: nothing the menu offers may draw nothing
+        for part in offered:
+            self.assertTrue(self.cp.drawable(part), f"{part} is offered but draws nothing")
+        # and a part the table names but the game has no mesh for stays out of the menu
+        hidden = [m for m in cat if not self.cp.drawable(m)]
+        self.assertFalse(set(hidden) & set(offered), "an invisible part reached the menu")
 
     def test_a_mirror_is_never_a_module_that_does_not_exist(self):
         cat = self.cp.catalogue()

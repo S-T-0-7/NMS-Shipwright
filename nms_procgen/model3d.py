@@ -30,8 +30,13 @@ _LOCK = threading.Lock()
 # material file name -> how the viewer shades it
 # How the game itself classifies a material (cTkMaterialData.Class). Anything invisible in game
 # must stay invisible here, or it shows up as stray dark facets over the hull.
-MAT_SKIP = {12: "decal", 14: "mask", 58: "reflection plane", 59: "shadow only", 70: "volume", 71: "volume"}
-MAT_GLOW = {2, 9, 10, 18, 19, 22}  # lights, glows and holograms: added on top, never solid
+MAT_SKIP = {12: "decal", 14: "mask", 23: "decal", 58: "reflection plane", 59: "shadow only",
+            70: "volume", 71: "volume"}
+#  Lights, glows and holograms: added on top, never solid. 24 is the multi-tool's mode icons and
+#  its LED -- the little panel that lights up under your thumb -- which were being drawn as if
+#  they were painted bodywork. Neither 23 nor 24 appears on any ship: across every ship type the
+#  game tags one material 23 and five 24, and all six are a multi-tool's.
+MAT_GLOW = {2, 9, 10, 18, 19, 22, 24}
 MAT_JET = 2                        # an engine's jet flame, which the scene puts at its nozzle
 
 # The gun turret hangs off a chain of hinge joints the game aims as you fly. It used to be aimed
@@ -67,11 +72,13 @@ MAT_CLASSES = (("glass", re.compile(r"GLASS|CANOPY|WINDOW|SCREEN|COCKPITTRANS|TR
 #  living under the multi-tool folder is judged by these first, and only falls through to the
 #  spacecraft rules for anything they do not name.
 TOOL_DIR = re.compile(r"[\\/]WEAPONS[\\/]MULTITOOL[\\/]")
+#  "Trim" is a misleading word here: MULTITOOLTRIM_MAT carries 97% of a tool's geometry, so it
+#  is the body, and GUNBASE_MAT is the small plate under it. They are the other way round from
+#  what their names suggest, which is worth measuring rather than reading.
 TOOL_CLASSES = (("glass", re.compile(r"GLASS|SCREEN|TRANS_")),
                 ("light", re.compile(r"LIGHT|GLOW|EMIS|LASER|SCANLINE|SCROLLING")),
-                # the trim takes the tool's other paint, which is what "secondary" means here
-                ("secondary", re.compile(r"TRIM|SECONDARY|TERTIARY")),
-                ("paint", re.compile(r"GUNBASE|MULTITOOLBASE|STAFF_MAT|BASE_MAT|PRIMARY")),
+                ("paint", re.compile(r"TRIM|STAFF_MAT|TECHYHEAD|PRIMARY|BUIINNERTORSO|PETACCESSORY")),
+                ("secondary", re.compile(r"GUNBASE|MULTITOOLBASE|BASE_MAT|SECONDARY|TERTIARY")),
                 ("dark", re.compile(r"RUBBER|DARK|BLACK|GRILL|VENT|UNDERCOAT|STRAP")),
                 ("metal", re.compile(r"METALDETAIL|CHROME|PIPING|MECH")))
 

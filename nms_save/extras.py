@@ -211,14 +211,52 @@ def edit_frigate(readable, index: int, name=None, cls=None, stats=None, repair=F
 
 # -------------------------------------------------------------- companions --
 
+def _pretty(value: str) -> str:
+    """A game id like ^BIRD_CRAB turned into something a person reads."""
+    return str(value or "").lstrip("^").replace("_", " ").title()
+
+
 def companions(readable) -> list[dict]:
+    """Every pet in the save, with what the game actually writes down about it.
+
+    There is no picture here, and cannot be yet: a creature's shape is not built from the part
+    descriptions ships and multi-tools come from -- those descriptor files are empty for
+    creatures -- so nothing in this tool can draw one from its seed. What the save does hold is
+    who the animal is, and that is worth showing properly rather than a name and a number.
+
+    Field names are the save's own, checked against a real Pets record: traits and moods are
+    numbers rather than named ids (TraitIDs belongs to frigates, not pets), and there is no
+    hostility on a pet.
+    """
     out = []
     for i, p in enumerate(_ps(readable).get("Pets", [])):
         if p.get("CreatureID", "^") in ("^", ""):
             continue
-        out.append({"index": i, "name": p.get("CustomName", "").lstrip("^"), "creature": p["CreatureID"].lstrip("^").replace("_", " ").title(),
-                    "scale": p.get("Scale", 1.0), "predator": p.get("Predator", False),
-                    "biome": p.get("Biome", {}).get("Biome", ""), "seed": p.get("CreatureSeed", [0, "0x0"])[1]})
+        seeds = {k: (p.get(k) or [False, "0x0"])[1]
+                 for k in ("CreatureSeed", "GenusSeed", "SpeciesSeed", "ColourBaseSeed",
+                           "BoneScaleSeed", "CreatureSecondarySeed")}
+        out.append({
+            "index": i,
+            "name": p.get("CustomName", "").lstrip("^"),
+            "creature": _pretty(p.get("CreatureID", "")),
+            "species": _pretty(p.get("CustomSpeciesName", "")) or
+                       _pretty((p.get("CreatureType") or {}).get("CreatureType", "")),
+            "kind": _pretty((p.get("CreatureType") or {}).get("CreatureType", "")),
+            "scale": p.get("Scale", 1.0),
+            "predator": bool(p.get("Predator")),
+            "fur": bool(p.get("HasFur")),
+            "biome": (p.get("Biome") or {}).get("Biome", ""),
+            "trust": p.get("Trust", 0),
+            "traits": [round(float(t), 2) for t in (p.get("Traits") or [])],
+            "moods": [round(float(m), 2) for m in (p.get("Moods") or [])],
+            "born": p.get("BirthTime", 0),
+            "summoned": bool(p.get("HasBeenSummoned")),
+            "eggs": bool(p.get("EggModified")),
+            "battles": p.get("PetBattlerVictories", 0),
+            "found_at": p.get("UA", 0),
+            "seed": seeds["CreatureSeed"],
+            "seeds": seeds,
+        })
     return out
 
 
