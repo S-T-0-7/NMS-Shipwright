@@ -2,28 +2,35 @@
 
 ## 1.9.1
 
-- **Fixed: the tool stopped working after a game update.** Some people got an error saying the
-  game code had changed, and nothing worked after that. It now copes with the game being
-  patched. If you saw that error, this is the update you want.
-- **Your freighter's crew.** The Fleet page shows which race your freighter's home system
-  belongs to, and lets you move it to a Gek, Vy'keen or Korvax one. The game picks your crew
-  from that system.
-- **Ships you have in storage now show up.** They are listed under the name you stored them by.
-- **Fly or land any ship that lands.** The toggle used to work on interceptors only. It now
-  works on fighters, explorers, shuttles, haulers, living ships and solar sails. Freighters
-  never land, so they do not get it.
-- **Fixed: solar sails sat below the ground.** They sit on it now, and the sails open when you
+- **Fixed: the tool stopped working after a game update.** You'd get an error about the game
+  code having changed, and nothing worked after that. Update if you saw it.
+- **Your freighter's crew.** The Fleet page tells you which race your freighter's home system
+  belongs to, and lets you move it to a Gek, Vy'keen or Korvax one. Your crew comes from there.
+- **Build your own multi-tool.** Multi-tools get their own page. Pick the parts you want and it
+  hunts for a seed that makes them, like the ship Designer does. Staffs too. Only real parts
+  are on offer, so you can't end up with something the game wouldn't give you.
+- **Fixed: multi-tools were all grey.** They're painted now, in the two colours the seed picks.
+- **Build and find freighters.** On the Fleet page: look up a system to see the freighters that
+  warp in with its fleet, or pick parts and search for a seed. Your base and cargo stay put.
+- **Fixed: freighters in the lists were unrecognisable** -- drawn so close up you saw one hull
+  panel.
+- **Tidier menu.** Unlocks and Fleet are separate pages now, and so are Multi-tools and
+  Companions.
+- **Ships you have in storage show up**, under whatever name you stored them by.
+- **Fly or land any ship that lands.** The toggle was interceptors-only. It works on fighters,
+  explorers, shuttles, haulers, living ships and solar sails now. Freighters never land, so they
+  don't get it.
+- **Fixed: solar sails sat below the ground.** They sit on it, and the sails open when you
   switch to flying.
 - **Fixed: a hauler's back legs went through the floor** when you switched it to flying.
 - **Fixed: corvette modules.** A left or right part drew both halves at once, mirroring one
-  could leave it inside out, and the gun's pieces did not line up.
-- **Better search odds.** The estimate of how rare a design is now comes from a real sample, so
-  it is closer to the truth.
-- **Backups tidy themselves up.** Your save is still backed up before every change, but old
-  ones are deleted as new ones arrive. Save > Backups sets how many to keep (20 to start with,
-  or 0 to keep the lot).
+  could turn it inside out, and the gun's pieces didn't line up.
+- **Better search odds.** How rare a design is now comes off a real sample, so the number is
+  closer to the truth.
+- **Backups tidy themselves up.** Still a backup before every change, but old ones go as new
+  ones arrive. Save > Backups sets how many to keep -- 20 to start with, or 0 to keep the lot.
 - **Faster.** Ship pictures load in about a second instead of ten, and the 3D views stop
-  working when you are not looking at them.
+  working when you're not looking at them.
 
 ## 1.9.0
 
