@@ -159,6 +159,17 @@ def api_model():
                 colours["paint"] = born
         except Exception:
             pass
+    #  A ship's body takes Paint/Primary. A multi-tool's takes Paint/Unique, which is a different
+    #  colour off the same palette and has no slot of its own here, so it is read off the tool's
+    #  own texture picks and put in the slot its body is drawn with.
+    if ship in ("multitool", "staff") and colours:
+        try:
+            for t in textures.ship_look(seed, ship)["textures"]:
+                if t["palette"] == "Paint" and t["alt"] == "Unique" and t["rgb"]:
+                    colours["paint"] = t["rgb"]
+                    break
+        except Exception:   # colours are a bonus; the shape still shows
+            pass
     for k in ("paint", "secondary", "dark"):
         if a.get(k):
             h = a[k].lstrip("#")

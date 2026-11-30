@@ -81,10 +81,32 @@ async function loadMultitools() {
 async function loadCompanions() {
   if (!S.path) return;
   const d = await extras();
-  $('#uPets').innerHTML = d.companions.map(p => `<div class="card"><div class="row"><b>${esc(p.name || p.creature)}</b><span class="muted">${esc(p.biome)}${p.predator ? ' · predator' : ''}</span></div>
-    <div class="form" style="margin-top:8px"><label>Name</label><input id="pt_n${p.index}" value="${esc(p.name)}"><label>Size</label>
+  /* Traits and moods are stored as plain numbers, and the game does not write down what each
+     slot means, so they are shown as a bar rather than captioned with a guess. */
+  const fact = (label, value) => value === '' || value == null ? ''
+    : `<div class="row" style="gap:8px;margin-top:2px"><span class="muted" style="min-width:94px">${label}</span><span>${value}</span></div>`;
+  const bars = nums => (nums || []).map(n =>
+    `<span class="badge" title="${n}">${(+n).toFixed(2)}</span>`).join(' ');
+  $('#uPets').innerHTML = d.companions.map(p => `<div class="card">
+    <div class="row"><b>${esc(p.name || p.creature)}</b>
+      ${p.name && p.creature ? `<span class="muted">${esc(p.creature)}</span>` : ''}
+      ${p.predator ? '<span class="badge hot">PREDATOR</span>' : '<span class="badge">GRAZER</span>'}
+      ${p.fur ? '<span class="badge">FURRY</span>' : ''}
+      ${p.summoned ? '' : '<span class="badge">NEVER SUMMONED</span>'}</div>
+    <div style="margin-top:8px">
+      ${fact('Kind', esc(p.kind))}
+      ${fact('Biome', esc(p.biome))}
+      ${fact('Size', (+p.scale).toFixed(2) + '&times;')}
+      ${fact('Trust', (+p.trust).toFixed(2))}
+      ${fact('Traits', bars(p.traits))}
+      ${fact('Mood', bars(p.moods))}
+      ${p.battles ? fact('Battles won', p.battles) : ''}
+      ${fact('Seed', `<code>${esc(p.seed)}</code>`)}
+    </div>
+    <div class="form" style="margin-top:10px"><label>Name</label><input id="pt_n${p.index}" value="${esc(p.name)}" placeholder="(unnamed)"><label>Size</label>
       <input id="pt_s${p.index}" type="number" step="0.05" min="0.1" max="10" value="${p.scale}" style="width:90px"></div>
-    <div class="row" style="margin-top:8px"><button class="btn primary" data-pt="${p.index}">Save</button></div></div>`).join('') || '<p class="muted">No companions.</p>';
+    <div class="row" style="margin-top:8px"><button class="btn primary" data-pt="${p.index}">Save</button></div></div>`).join('')
+    || '<p class="muted">No companions in this save. Adopt an egg or tame a creature and it turns up here.</p>';
   $$('[data-pt]').forEach(b => b.onclick = () => { const i = b.dataset.pt;
     extrasAct({action: 'companion', index: +i, name: $('#pt_n' + i).value, scale: +$('#pt_s' + i).value}, 'Companion saved.'); });
 }

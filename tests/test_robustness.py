@@ -1358,7 +1358,13 @@ class WhoIsAboardTheFreighter(unittest.TestCase):
             gamepath.require()
         except Exception as e:
             self.skipTest(f"game files not available: {e}")
+        from nms_procgen.exeaddr import AddressError
         from nms_procgen import locate, systemgen
+        try:                          # generating a system needs addresses out of NMS.exe, and
+            with systemgen.borrow():  # a game patch can move those; not what this is testing
+                pass
+        except AddressError as e:
+            self.skipTest(f"NMS.exe has moved since this was reversed: {e}")
         here = locate.unpack_ua(locate.pack_ua(-82, 9, -1720, 389))
         found = {}
         with systemgen.borrow() as sg:
@@ -1481,11 +1487,20 @@ class AMultiToolIsPaintedNotPlated(unittest.TestCase):
         self.m, self.t = model3d, textures
 
     def test_the_body_and_the_trim_both_take_paint(self):
+        """Neither is plated metal, and the big one is the body whatever it is called.
+
+        MULTITOOLTRIM_MAT carries about 97% of a tool's geometry, so despite the name it is
+        the body and takes the main colour; GUNBASE_MAT is the small plate under it.
+        """
         mats = {os.path.basename(x): x for x in self.t.ship_materials("0xDEADBEEF", "multitool")}
-        self.assertEqual(self.m.mat_class(mats["GUNBASE_MAT.MATERIAL.MBIN"]), "paint",
-                         "the tool's own body is painted, not plated")
-        self.assertEqual(self.m.mat_class(mats["MULTITOOLTRIM_MAT.MATERIAL.MBIN"]), "secondary",
-                         "the trim takes the tool's other paint")
+        self.assertEqual(self.m.mat_class(mats["MULTITOOLTRIM_MAT.MATERIAL.MBIN"]), "paint")
+        self.assertEqual(self.m.mat_class(mats["GUNBASE_MAT.MATERIAL.MBIN"]), "secondary")
+        share = {}
+        for key, val in self.m.ship_model("0xDEADBEEF", "multitool")["groups"].items():
+            share[key[0]] = share.get(key[0], 0) + val[0].shape[0]
+        total = sum(share.values())
+        self.assertGreater(share.get("paint", 0) / total, 0.5,
+                           "most of a tool should be drawn in its main colour")
 
     def test_a_tool_is_drawn_in_two_colours_the_way_the_game_gives_it(self):
         for seed in ("0x1", "0xDEADBEEF", "0xCAFEBABE"):
@@ -1566,6 +1581,80 @@ class ReshapingAMultiTool(unittest.TestCase):
             self.assertIn(kind, ROOTS)
             self.assertEqual(path.lower().replace("models/", "", 1).replace(".scene.mbin", ""),
                              ROOTS[kind].replace("models/", "", 1).replace(".descriptor.mbin", ""))
+
+
+class ThePlanetOffsetSurvivesTheInstructionGoingAway(unittest.TestCase):
+    """pg_off used to be read off one instruction, and a game patch deleted it.
+
+    The November 2026 build reaches the planet data through an index instead, so there is no
+    `mov rcx,[rax+pg]` left anywhere in planet_sentinels and the old read failed outright --
+    taking star systems, the system view, the freighter finder and the crew-race picker with
+    it. It is now read off what the game does with the value instead: load the generator owner,
+    add this offset. The offset itself did not change.
+    """
+
+    def setUp(self):
+        from nms_save import gamepath
+        try:
+            gamepath.require()
+        except Exception as e:
+            self.skipTest(f"game files not available: {e}")
+        from nms_procgen import exeaddr
+        self.E = exeaddr
+        self.img = exeaddr._Image(os.path.join(gamepath.require(), "Binaries", "NMS.exe"))
+
+    def test_the_offset_is_found_without_its_own_instruction(self):
+        a = {}
+        for k in ("gen", "planet_sentinels"):
+            a[k], _ = self.E._locate(self.img, k)
+        owner = self.E._disp(self.img, a, "owner_slot")
+        pg = self.E._pg_from_owner(self.img, owner)
+        self.assertIsNotNone(pg, "nothing adds a clear favourite to the generator owner")
+        self.assertGreater(pg, 0x100000, "a planet block sits a long way into the owner")
+
+    def test_it_agrees_with_whatever_the_exe_itself_says(self):
+        """Where the old instruction is still there, both ways must give the same answer."""
+        a = self.E.resolve()
+        pg = self.E._pg_from_owner(self.img, a["owner_slot"])
+        self.assertEqual(pg, a["pg_off"])
+
+    def test_the_winner_wins_clearly_rather_than_narrowly(self):
+        """A wrong offset here does not fail, it quietly generates the wrong star systems, so
+        the offset that wins has to win by a mile. On the 2026-11 build it is 31 sites to 8."""
+        import re
+        import struct as _s
+        from collections import Counter
+        a = {}
+        for k in ("gen", "planet_sentinels"):
+            a[k], _ = self.E._locate(self.img, k)
+        owner = self.E._disp(self.img, a, "owner_slot")
+        pat = re.compile(re.escape(_s.pack("<i", owner)) + rb"\x48\x81[\xc0-\xc7](....)", re.S)
+        tally = Counter(_s.unpack("<i", m.group(1))[0] for m in pat.finditer(self.img.text))
+        ranked = tally.most_common(2)
+        self.assertGreaterEqual(self.E.PG_MARGIN, 2)
+        self.assertEqual(ranked[0][0], self.E._pg_from_owner(self.img, owner))
+        if len(ranked) > 1:
+            self.assertGreaterEqual(ranked[0][1], ranked[1][1] * self.E.PG_MARGIN,
+                                    f"only {ranked[0][1]} against {ranked[1][1]}: too close to call")
+
+    def test_the_systems_it_generates_are_the_ones_from_before_the_patch(self):
+        """Recorded on 2026-11-20, from the build before the instruction went away."""
+        from nms_procgen import systemgen, locate
+        from nms_procgen.exeaddr import AddressError
+        was = {"118509948FAE": "Gek", "118209948FAE": "Vy'keen",
+               "118909948FAE": "none", "117F09948FAE": "Korvax"}
+        try:
+            with systemgen.borrow() as sg:
+                for glyphs, race in was.items():
+                    self.assertEqual(sg.system(locate.parse_address(glyphs), planets=False)["race"],
+                                     race, f"{glyphs} generates a different race than it used to")
+                home = sg.system(0x1850009948FAE, planets=False)
+        except AddressError as e:
+            self.skipTest(f"NMS.exe has moved again: {e}")
+        self.assertEqual(home["race"], "Gek")
+        fleet = {s["seed"] for s in home["ships"] if s["kind"] == "freighter fleet"}
+        for seed in (0x8A2B3C1429747B61, 0x9DC08E237B2FDC27, 0x19FD2CD1229AB321, 0x0EA74A66F7F5E5A3):
+            self.assertIn(seed, fleet, "the freighter fleet is not the one it was")
 
 
 if __name__ == "__main__":
