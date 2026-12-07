@@ -157,13 +157,50 @@ def tool_variant(kind, seed):
     return None
 
 
+#  Pistol or rifle. The game has both as named types of its own, and the difference is plainly
+#  the length -- a pistol is a one-handed tool, a rifle a long one -- but its description of the
+#  standard tool never says which it is building, so there is nothing to read out. It is measured
+#  off the model instead, which is the same thing a player does by looking at it.
+#
+#  Where to draw the line was measured rather than picked. Across 2,855 ordinary tools the
+#  lengths fall in two heaps with a clear valley between them: the short ones run 0.48 to 1.11
+#  and the long ones 1.20 to 1.61, and nothing at all lands in the 0.086 between. The barrel is
+#  what decides it -- barrels 1, 3 and 5 are short, 2 and 4 are long, with no crossings in that
+#  sample -- but the length is what is measured, so a barrel added in a later update sorts
+#  itself by how long it makes the tool instead of needing a new list here.
+#
+#  This is ours, not the game's: the game stores its own flag on a tool it gave you (the save
+#  calls it "large"), which the Multi-tools page shows separately, and if the two ever disagree
+#  you can see both.
+RIFLE_LENGTH = 1.15
+
+
+@functools.lru_cache(maxsize=4096)
+def tool_shape(kind, seed):
+    """"Pistol" or "Rifle" for an ordinary multi-tool, from how long the thing comes out.
+
+    Only the standard tool: the rare three are types in their own right and the game names them,
+    and a staff is a staff however long it is -- at nearly four units it would otherwise be the
+    longest rifle in the game.
+    """
+    if kind != "multitool" or not seed:
+        return None
+    try:
+        from nms_procgen import model3d
+        lo, hi = model3d.ship_model(int(str(seed), 0), kind)["bounds"]
+    except Exception:       # no game files, or a seed that will not parse: say nothing
+        return None
+    return "Rifle" if hi[2] - lo[2] >= RIFLE_LENGTH else "Pistol"
+
+
 def tool_type_name(filename, seed=None):
     """What kind of multi-tool a save's model file is, in the game's words where it has them."""
     kind = ship_alias(filename)
     if kind not in TOOL_LABELS:
         return os.path.basename(filename or "").split(".")[0].title() or "Multi-tool"
-    label, variant = TOOL_LABELS[kind], tool_variant(kind, seed)
-    return f"{variant} {label}" if variant else label
+    label = TOOL_LABELS[kind]
+    word = tool_variant(kind, seed) or tool_shape(kind, seed)
+    return f"{word} {label}" if word else label
 
 
 def ship_alias(filename):

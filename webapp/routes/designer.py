@@ -22,7 +22,7 @@ from webapp.version import VERSION
 from webapp.common import (GameRunning, JOBS, NO_SEED_LOOK, ROOT, SHIP_LABELS,
                            TOOL_NAMED_BY_GAME, TOOLS, body, choices_in, game_running, group_label, limit_seconds,
                            model_filename, open_save, option_label, parse_look, part_names,
-                           ship_alias, write)
+                           ship_alias, tool_type_name, write)
 
 bp = Blueprint("designer", __name__)
 
@@ -30,10 +30,14 @@ bp = Blueprint("designer", __name__)
 @bp.route("/api/parts")
 def api_parts():
     ship, seed = request.args.get("ship", "fighter"), request.args.get("seed", "0x0")
-    names = part_names(ship if ship in ROOTS else ship_alias(ship) or "")
-    return jsonify({"parts": [{"depth": d, "group": g, "group_label": group_label(names, g), "id": pid,
-                               "name": option_label(names, g, pid), "label": label,
-                               "choices": len(alts) + 1} for d, g, pid, alts, label in explain(seed, ship)]})
+    kind = ship if ship in ROOTS else ship_alias(ship) or ""
+    names = part_names(kind)
+    out = {"parts": [{"depth": d, "group": g, "group_label": group_label(names, g), "id": pid,
+                      "name": option_label(names, g, pid), "label": label,
+                      "choices": len(alts) + 1} for d, g, pid, alts, label in explain(seed, ship)]}
+    if kind in TOOLS:   # what this seed grew: a rifle, an Experimental, a staff
+        out["type"] = tool_type_name(model_filename_for_tool(kind), seed)
+    return jsonify(out)
 
 
 @bp.route("/api/texture")
@@ -199,6 +203,11 @@ def api_model():
 #  freighter is built on the Fleet page and a multi-tool on the Multi-tools page, each ending in
 #  the thing it really does. The tree, preview and seed search still take them; only this list
 #  leaves them out.
+def model_filename_for_tool(kind):
+    from nms_save.extras import TOOL_MODELS
+    return TOOL_MODELS[kind]
+
+
 FREIGHTERS = ("freighter", "capital_freighter")
 NOT_FLOWN = FREIGHTERS + tuple(TOOLS)
 #  The second sentinel model is left out of the list to choose from: its scene is a different

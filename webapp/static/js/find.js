@@ -38,7 +38,7 @@ function freighterCard(x, home) {
 }
 async function applyFreighter(seed, ship, home) {
   if (!confirm(`Give your freighter this ${ship === 'capital_freighter' ? 'capital freighter' : 'freighter'} look (seed ${seed})?\n` +
-    `Its home system is set to where it was found, which sets its colours and who is aboard. Your freighter base and cargo stay. A backup is made first.`)) return;
+    `Its home system moves to where it was found, which sets its colours and crew. Your base and cargo stay. A backup is made first.`)) return;
   await guard(async () => {
     await post('/api/freighter', {path: S.path, seed, ship, home});
     toast('Freighter updated. Backup made.');
@@ -94,10 +94,9 @@ async function findHomes() {
 
 async function setHome(glyphs, race) {
   if (!confirm(`Move your freighter's home system to ${glyphs}?\n\n` +
-    'That system is held by the ' + race + ', and the game draws the aliens aboard your freighter from the home system. ' +
-    'The freighter itself -- its shape, its colours, your base and cargo -- is not touched. A backup is made first.\n\n' +
-    'Worth knowing: the crew is not stored in the save, so this is the only thing the game has to go on, but the ' +
-    'tool cannot show you the result. Load the save and look.')) return;
+    'That system is held by the ' + race + ', which is where the game draws your crew from. The freighter itself is ' +
+    'not touched, and a backup is made first.\n\nThe crew is not in the save, so this cannot be previewed: load the ' +
+    'save and look.')) return;
   FR = await post('/api/freighter/home', {path: S.path, home: glyphs});
   toast('Home system moved. Backup made.');
   await loadFreighter();
@@ -144,8 +143,7 @@ function fbPreview() {
       if (head.groups.length) return;
       VIEWERS.fbPreview?.destroy(); delete VIEWERS.fbPreview;
       box.classList.remove('v3d');
-      box.innerHTML = '<span class="muted">These parts draw nothing on their own -- this one is a choice the hull hangs off '
-        + 'rather than a piece with a shape. Pick a few more rows and it appears.</span>';
+      box.innerHTML = '<span class="muted">These parts draw nothing on their own. Pick a few more rows.</span>';
     });
   }, 250);
 }
@@ -241,16 +239,15 @@ async function showSystem() {
         &middot; ${s.inhabited ? 'held by the <b>' + esc(s.race) + '</b>' : 'uninhabited'}</p>
       <div style="margin-top:6px">${bodies}</div></div>
     <h3>Sentinel interceptor at crash sites</h3>
-    <p class="muted" style="margin-top:0">${s.dissonant ? 'This system is dissonant, so its crash sites have this interceptor (every crash site in the system has this design; the class can differ).'
-      : 'This system is not dissonant, so it has no interceptor crash sites. This is the design it would have.'}</p>
+    <p class="muted" style="margin-top:0">${s.dissonant ? 'Every crash site here has this one, though the class can differ.'
+      : 'Not dissonant, so there are none here. This is the design it would have.'}</p>
     <div class="results">${shipCard('sentinel', s.interceptor, 'Interceptor', s.dissonant ? '' : '(not available here)')}</div>
     <h3>Space station ships (${station.length})</h3>
-    <p class="muted" style="margin-top:0">${s.inhabited === false ? 'This system is uninhabited, so traders rarely visit.'
-      : "The ships that land at this system's space station. Wait there and each one arrives in time."}</p>
+    <p class="muted" style="margin-top:0">${s.inhabited === false ? 'Uninhabited, so traders rarely visit.'
+      : 'Wait at the station and each one arrives in time.'}</p>
     <div class="results">${station.map(x => shipCard(x.alias, x.seed, x.type[0].toUpperCase() + x.type.slice(1), '')).join('')}</div>
     <h3>Freighter fleet</h3>
-    <p class="muted" style="margin-top:0">The capital freighter and freighters that warp into this system with its fleet. Buy one from its captain,
-      or give your own freighter its look.</p>
+    <p class="muted" style="margin-top:0">Buy one from its captain, or give your own freighter its look.</p>
     <div class="results">${fleet.map(x => freighterCard(x, s.ua)).join('')}</div>
     <h3>Other visitors</h3>
     <div>${others.map(x => `<span class="badge" title="${esc(x.seed)}">${esc(x.type)} &middot; ${esc(x.kind)}</span>`).join(' ')}</div>`;

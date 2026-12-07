@@ -224,6 +224,26 @@
   "name": "Barrel"
  },
  {
+  "id": "_BARREL_1",
+  "name": "Barrel 1 (pistol)"
+ },
+ {
+  "id": "_BARREL_2",
+  "name": "Barrel 2 (rifle)"
+ },
+ {
+  "id": "_BARREL_3",
+  "name": "Barrel 3 (pistol)"
+ },
+ {
+  "id": "_BARREL_4",
+  "name": "Barrel 4 (rifle)"
+ },
+ {
+  "id": "_BARREL_5",
+  "name": "Barrel 5 (pistol)"
+ },
+ {
   "id": "_G1ACC_",
   "name": "Grip wrap"
  },
@@ -290,6 +310,26 @@
  {
   "id": "_MULTITOOL_",
   "name": "Type"
+ },
+ {
+  "id": "_MULTITOOL_ALIENXRARE",
+  "name": "Alien (rare)"
+ },
+ {
+  "id": "_MULTITOOL_ALTXRARE",
+  "name": "One of the rare three (rare)"
+ },
+ {
+  "id": "_MULTITOOL_NORMAL",
+  "name": "Standard"
+ },
+ {
+  "id": "_MULTITOOL_PRISTINEXRARE",
+  "name": "Experimental (rare)"
+ },
+ {
+  "id": "_MULTITOOL_STARTXRARE",
+  "name": "Starter tool (rare)"
  },
  {
   "id": "_PAMMO_",
@@ -406,25 +446,5 @@
  {
   "id": "_TS6A_",
   "name": "Stock detail"
- },
- {
-  "id": "_MULTITOOL_ALIENXRARE",
-  "name": "Alien (rare)"
- },
- {
-  "id": "_MULTITOOL_ALTXRARE",
-  "name": "One of the rare three (rare)"
- },
- {
-  "id": "_MULTITOOL_NORMAL",
-  "name": "Standard"
- },
- {
-  "id": "_MULTITOOL_PRISTINEXRARE",
-  "name": "Experimental (rare)"
- },
- {
-  "id": "_MULTITOOL_STARTXRARE",
-  "name": "Starter tool (rare)"
  }
 ]

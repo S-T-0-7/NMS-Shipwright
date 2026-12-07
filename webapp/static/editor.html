@@ -83,8 +83,7 @@
             <button class="btn" id="dSeedShow" data-icon="search">Show it</button>
             <button class="btn ghost" id="dSeedRandom" data-icon="dice" title="A seed at random">Random</button>
             <button class="btn ghost" id="dSeedFrom" data-icon="sliders" disabled>Start a design from it</button></div>
-          <p class="muted tnote">Draws any seed of the ship type above, whether or not you own it. "Start a design from it"
-            fills the part tree in, so you can change one wing and search for a seed that keeps the rest.</p>
+          <p class="muted tnote">Draws any seed of the type above. "Start a design from it" fills the part tree in.</p>
         </div>
         <div class="card" style="padding:12px;margin-top:12px" id="dLook"></div>
         <div class="card" style="padding:0;margin-top:12px">
@@ -113,8 +112,7 @@
     </div>
     <h3>Results</h3><div class="results" id="dResults"></div>
     <details class="fold" id="fBox"><summary>Look up a star system</summary>
-    <p class="muted" style="max-width:820px;margin-top:0">See the ships that visit any system (its space station, freighter fleet and,
-      in dissonant systems, the Sentinel interceptor) before you travel there.</p>
+    <p class="muted" style="max-width:820px;margin-top:0">The ships that visit any system, before you go there.</p>
     <div class="card" style="padding:12px">
       <div class="row"><label class="muted">System</label>
         <input id="fAddr" class="mono" placeholder="Portal glyphs (10BE08220992) or coordinates (0191:0087:0A1F:00BE)" style="width:360px">
@@ -139,8 +137,8 @@
     </div>
     <h3>Game data</h3>
     <div class="card" style="padding:14px;max-width:900px">
-      <p class="muted" style="margin-top:0">The tool reads the ship, item and quest data straight out of your installed
-        game, so a game update is picked up on its own. If something stops working after an update, re-read the game files.</p>
+      <p class="muted" style="margin-top:0">Read straight from your installed game. If something breaks after a game update,
+        re-read the files.</p>
       <div class="row"><label class="muted" style="min-width:96px">Game folder</label>
         <input id="hDir" class="mono" style="flex:1;min-width:280px" placeholder="No Man's Sky was not found">
         <button class="btn" id="hPick">Choose...</button><button class="btn" id="hDirSave">Use this folder</button></div>
@@ -151,18 +149,18 @@
     </div>
     <h3>Export / import</h3>
     <div class="card" style="padding:14px;max-width:760px">
-      <p class="muted" style="margin-top:0">Download the whole save as readable JSON (to keep, share or edit), or load a JSON file back into this save slot.</p>
+      <p class="muted" style="margin-top:0">The whole save as readable JSON, out and back in.</p>
       <div class="row"><a class="btn" id="xExport" data-icon="down" download>Download as JSON</a>
         <label class="btn" data-icon="up">Import JSON...<input type="file" id="xImport" accept=".json,application/json" hidden></label></div>
     </div>
     <details class="fold" id="rawBox"><summary>Advanced: edit any value in the save</summary>
-      <p class="muted" style="margin-top:0">Browse the save like NomNom's JSON view. Values are checked to keep their type. A backup is made on every change.</p>
+      <p class="muted" style="margin-top:0">The save as JSON. Types are kept, and every change is backed up.</p>
       <div class="row"><span class="mono" id="rPath"></span></div>
       <div class="card rawlist" id="rList"></div>
       <div class="row" id="rEdit" style="margin-top:8px"></div>
     </details>
     <h3>Backups</h3>
-    <p class="muted" style="margin-top:0">Every change backs your save up first. Restoring also backs up the current file.</p>
+    <p class="muted" style="margin-top:0">Every change is backed up first, restoring included.</p>
     <div class="row">
       <label for="bKeep">Keep the newest</label>
       <input id="bKeep" type="number" min="0" max="999" step="1" style="width:5.5em">
@@ -200,9 +198,8 @@
     <div class="card" style="padding:14px" id="uKnow"><span class="muted">Loading...</span></div>
     <h3>Expedition &amp; season rewards</h3>
     <div class="card" style="padding:14px">
-      <p class="muted" style="margin-top:0"><b>Unlock</b> marks a reward as yours in the save (expedition ships, pets, customisations,
-        Twitch drops and Quicksilver shop items). <b>Claim again</b> clears the "already given" flag, so you can collect a reward
-        you already took once more in game.</p>
+      <p class="muted" style="margin-top:0"><b>Unlock</b> marks a reward as yours. <b>Claim again</b> lets you collect one you
+        have already taken.</p>
       <div class="row" id="wGroups"></div>
       <div class="row" style="margin-top:10px"><input id="wQ" placeholder="Search rewards..." style="min-width:260px">
         <span class="muted" id="wCount"></span></div>
@@ -214,12 +211,11 @@
     <h2>Fleet</h2>
     <h3>Your freighter</h3>
     <div class="card" style="padding:12px" id="frCard"><span class="muted">Reading the save...</span></div>
-    <p class="muted" style="max-width:900px">Nothing about the aliens aboard is written into your save -- there is no race on the freighter
-      and no model saved for anyone standing on it -- so the game works them out when it loads, and the home system is the only thing it has
-      to go on. Changing the home system leaves the ship itself exactly as it is.</p>
+    <p class="muted" style="max-width:900px">Your save holds no crew, only the freighter's home system -- the game works the rest
+      out from that. The ship itself is untouched.</p>
     <h3>Find a freighter</h3>
-    <p class="muted" style="max-width:900px;margin-top:0">Every system has a freighter fleet that warps in, and any of them can be yours to
-      look at. Taking one changes your freighter's shape, parts and colours; your base, cargo and everything installed stay where they are.</p>
+    <p class="muted" style="max-width:900px;margin-top:0">Every system has a fleet that warps in, and any of them can be yours. Your base, cargo
+      and installed tech stay where they are.</p>
     <div class="card" style="padding:12px">
       <div class="row"><label class="muted">System</label>
         <input id="frAddr" class="mono" placeholder="Portal glyphs (10BE08220992) or coordinates (0191:0087:0A1F:00BE)" style="width:360px">
@@ -229,9 +225,8 @@
     </div>
     <div class="results" id="frFound" style="margin-top:12px"></div>
     <h3>Build a freighter</h3>
-    <p class="muted" style="max-width:900px;margin-top:0">Pick the parts you want and the tool hunts through seeds until it finds one that
-      grows them. A freighter is not built part by part in the save -- the seed decides the whole hull -- so what you choose here is what to
-      go looking for. Leave a row on "Any" and you will take whatever comes with the rest.</p>
+    <p class="muted" style="max-width:900px;margin-top:0">Pick parts and the tool hunts for a seed that grows them. The seed decides the whole
+      hull, so a row left on "Any" takes whatever comes.</p>
     <div class="card" style="padding:12px">
       <div class="row"><label class="muted">Type</label><select id="fbShip"></select>
         <button class="btn ghost" id="fbReset" data-icon="spin">Reset</button>
@@ -258,10 +253,8 @@
     <h3>Your multi-tools</h3>
     <div class="ulist" id="uTools"><span class="muted">Loading...</span></div>
     <h3>Build a multi-tool</h3>
-    <p class="muted" style="max-width:900px;margin-top:0">The same thing the Designer does for ships, for the tool in your hands. Pick the
-      parts you want and the tool hunts through seeds until one of them grows exactly that. Everything offered here comes out of the game's
-      own description of how a multi-tool is put together, so whatever you end up with is one the game could have given you. Every tool the
-      game builds is in the Kind list: two of them you build part by part, the rest are one shape each and a seed only changes their colours.</p>
+    <p class="muted" style="max-width:900px;margin-top:0">Pick parts and the tool hunts for a seed that grows them. Every tool the game builds is
+      in the Kind list: two you build part by part, the rest are one fixed shape.</p>
     <div class="card" style="padding:12px">
       <div class="row"><label class="muted">Kind</label><select id="mbShip"></select>
         <button class="btn ghost" id="mbReset" data-icon="spin">Reset</button>
@@ -286,15 +279,15 @@
 
   <section class="page" id="page-companions">
     <h2>Companions</h2>
-    <p class="muted" style="max-width:900px;margin-top:0">Everything your save knows about each animal. There is no picture: a creature's
-      shape is not built from parts the way a ship or a multi-tool is, so nothing here can draw one from its seed.</p>
+    <p class="muted" style="max-width:900px;margin-top:0">What your save knows about each animal. Creatures are not built from parts, so there is
+      no picture.</p>
     <div class="ulist" id="uPets"><span class="muted">Loading...</span></div>
   </section>
 
   <section class="page" id="page-quests">
     <h2>Quests</h2>
-    <p class="muted" style="max-width:900px">Skipping marks a quest as finished in your save, using the same value the game writes when you finish it
-      yourself. You won't get the rewards, items or unlocks from the steps you skip. Close the game first. A backup is made every time.</p>
+    <p class="muted" style="max-width:900px">Skipping marks a quest finished the way the game would, but you miss its rewards. Close
+      the game first; a backup is made.</p>
     <div class="row">
       <input id="qFilter" placeholder="Search quests..." style="min-width:240px">
       <select id="qShow"><option value="in_progress">In progress</option><option value="not_started">Not started</option>
