@@ -145,14 +145,16 @@ async function mbTree() {
   MB.seed = null; $('#mbUse').hidden = true; $('#mbWhat').hidden = true;
   $('#mbFind').hidden = $('#mbStop').hidden = !t.designable;
   if (!t.designable) {
-    box.innerHTML = `<p class="muted" style="margin:0">One fixed shape: nothing to pick, and a seed only changes
-      its colours.${t.game_name ? '' : ' Named after its model file.'}</p>`;
+    box.innerHTML = `<p class="muted" style="margin:0">One fixed shape: nothing to pick${t.painted
+      ? ', and a seed only changes its colours' : '. Its colours are fixed too, so every one of these is the same'}.${
+      t.game_name ? '' : ' Named after its model file.'}</p>`;
     mbShowSeed($('#mbSeed').value.trim() || randomSeed());
     return;
   }
   box.innerHTML = '<span class="muted">Reading the parts...</span>';
   const tree = await api('/api/design/tree?ship=' + mbKind());
-  box.innerHTML = '';
+  box.innerHTML = t.painted ? ''
+    : '<p class="muted" style="margin:0 0 8px">The seed picks the parts but not the colours: those are in its textures, the same on every one.</p>';
   renderGroups(tree, box, mbPreview);
   mbPreview();
 }

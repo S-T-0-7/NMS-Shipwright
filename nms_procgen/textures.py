@@ -367,6 +367,64 @@ def ship_look(seed, ship):
     }
 
 
+#  ------------------------------------------------------- what a seed may colour --
+#
+#  Not everything the game builds from a seed is coloured by it. A model's colours come from the
+#  texture lists its materials point at: a list offers layers, each layer options, and an option
+#  names the palette its colour is drawn from. A material with no list at all has its colours
+#  baked into the texture, and no seed changes them.
+#
+#  Of the sixteen multi-tools the game builds, six carry no texture list on any material (the
+#  grub cannon, the fishing rod, the gravity gun, the swarm and retro tools and the Atlantid
+#  staff), four draw from a palette that is not Paint (the Atlantid and Exotic tools off Rock,
+#  the bone staff off Custom_Hands, the ruin staff off SkyNight), and the rest take the Paint
+#  palette like a ship.
+PAINTABLE_PALETTES = (PAINT, UNDERCOAT)
+
+#  The Sentinel multi-tool is the awkward one. Its body binds the same material the Sentinel
+#  ship's hull does -- SENTINELPROC, down to the same three maps -- and that list's BASE layer
+#  reads Paint/Primary, so by the data alone the seed should colour it like an interceptor.
+#  In game it does not: Sentinel tools come out the same whatever their seed.
+#
+#  The mechanism is almost certainly the OVERLAY layer of that list. Its options are tagged with
+#  a gameplay use: the four an interceptor draws from are use 2, and POLICE -- the one left for
+#  a sentinel that is not a ship -- is use 1, and points at SENTINELPROC.OVERLAY.1.DDS. That is
+#  the same sheet that was measured covering an interceptor at full alpha, and the one overlay
+#  that was watched burying a paint job in game (see OVERLAY_STEPS below). An opaque overlay
+#  over a painted base is a tool whose seed cannot reach its surface.
+#
+#  Reported from the game rather than proved here, so it is one name to change if it turns out
+#  otherwise.
+UNPAINTED_IN_GAME = ("sentinel_tool", "sentinel_tool_b")
+
+
+@functools.lru_cache(maxsize=None)
+def palettes_for(ship):
+    """Every palette the game could colour this model from, by name.
+
+    Structural rather than per-seed: it asks what the materials offer, not what one seed picked.
+    A few seeds are walked rather than one, because which materials a model carries depends on
+    the parts it grew -- a standard tool's rare shapes are made of different pieces from its
+    ordinary one.
+    """
+    out = set()
+    for material in {m for seed in (0, 1, 0x11, 0x33, 0x66, 0xDEADBEEF)
+                     for m in ship_materials(seed, ship)}:
+        for path in material_lists(material):
+            for layer in texture_list(path) or []:
+                for opt in layer["options"]:
+                    out.add(PALETTE_NAMES[opt["palette"]] if opt["palette"] < len(PALETTE_NAMES)
+                            else str(opt["palette"]))
+    return frozenset(out)
+
+
+def seed_paints(ship) -> bool:
+    """Does a seed colour this model, or is it the same whatever seed built it?"""
+    if ship in UNPAINTED_IN_GAME:
+        return False
+    return bool(palettes_for(ship) & {PALETTE_NAMES[p] for p in PAINTABLE_PALETTES})
+
+
 PAINT_ALTS = ("Primary", "Alternative1", "Alternative2", "Alternative3", "Alternative4")
 
 

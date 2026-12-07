@@ -1933,5 +1933,71 @@ class ACachedModelDoesNotOutliveTheCodeThatMadeIt(unittest.TestCase):
         self.assertIn(VERSION, _build_tag())
 
 
+class NotEverySeedColoursTheToolItGrew(unittest.TestCase):
+    """A model's colours come from the texture lists its materials point at. Half the game's
+    multi-tools have no such list on anything, or none that reads from a paint palette, so the
+    seed shapes them and leaves them exactly the colour they are."""
+
+    def test_the_ones_with_no_palette_at_all(self):
+        from nms_procgen import textures
+        for kind in ("swarm_tool", "retro_tool", "grub_cannon", "staff_atlantid",
+                     "fishing_rod", "gravity_gun"):
+            self.assertEqual(textures.palettes_for(kind), frozenset(), kind)
+            self.assertFalse(textures.seed_paints(kind), kind)
+
+    def test_the_ones_that_draw_from_another_palette_than_paint(self):
+        """Coloured by the game, but not from the paint palette, so there is no paint to show."""
+        from nms_procgen import textures
+        for kind, palette in (("atlantid", "Rock"), ("exotic_tool", "Rock"),
+                              ("staff_bone", "Custom_Hands"), ("staff_ruin", "SkyNight")):
+            self.assertIn(palette, textures.palettes_for(kind), kind)
+            self.assertNotIn("Paint", textures.palettes_for(kind), kind)
+            self.assertFalse(textures.seed_paints(kind), kind)
+
+    def test_the_ones_the_seed_really_paints(self):
+        from nms_procgen import textures
+        for kind in ("multitool", "staff", "staff_npc", "switch_tool"):
+            self.assertIn("Paint", textures.palettes_for(kind), kind)
+            self.assertTrue(textures.seed_paints(kind), kind)
+
+    def test_every_ship_is_still_painted_by_its_seed(self):
+        from nms_procgen import textures
+        from nms_procgen.generator import ROOTS, TOOLS
+        for ship in [k for k in ROOTS if k not in TOOLS]:
+            self.assertTrue(textures.seed_paints(ship), ship)
+
+    def test_the_sentinel_tool_wears_the_sentinel_ship_material(self):
+        """Why that one is an exception rather than a reading of its data: its body binds the
+        same three maps the interceptor's hull does, and that list's BASE layer is Paint, so the
+        data alone would colour it. The overlay the list also carries is what buries it."""
+        from nms_procgen import textures
+        tool = {m for s in textures.ship_materials(0xDEADBEEF, "sentinel_tool")
+                for m in textures.material_lists(s)}
+        ship = {m for s in textures.ship_materials(0xDEADBEEF, "sentinel")
+                for m in textures.material_lists(s)}
+        self.assertIn("TEXTURES/COMMON/ROBOTS/SENTINELPROC.TEXTURE.MBIN", tool & ship)
+        layers = {l["name"]: l for l in textures.texture_list("TEXTURES/COMMON/ROBOTS/SENTINELPROC.TEXTURE.MBIN")}
+        self.assertEqual([o["palette"] for o in layers["BASE"]["options"]], [textures.PAINT])
+        uses = {o["name"]: o["use"] for o in layers["OVERLAY"]["options"]}
+        self.assertEqual(uses.get("POLICE"), 1, "the overlay left for a sentinel that is not a ship")
+        self.assertEqual({uses[k] for k in uses if k != "POLICE"}, {textures.USE_SENTINEL})
+        self.assertIn("sentinel_tool", textures.UNPAINTED_IN_GAME)
+        self.assertFalse(textures.seed_paints("sentinel_tool"))
+
+    def test_the_preview_sends_colours_only_where_there_are_some(self):
+        import json
+        import struct
+        import webapp.app
+        client = webapp.app.app.test_client()
+
+        def head(kind):
+            data = client.get("/api/model?ship=%s&seed=0xDEADBEEF" % kind).data
+            return json.loads(data[4:4 + struct.unpack_from("<I", data)[0]])
+        for kind in ("atlantid", "exotic_tool", "grub_cannon", "sentinel_tool", "staff_bone"):
+            self.assertEqual(head(kind)["colours"], {}, f"{kind} was painted a colour of ours")
+        for kind in ("multitool", "staff"):
+            self.assertTrue(head(kind)["colours"].get("paint"), kind)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
