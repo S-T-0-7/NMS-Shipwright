@@ -69,7 +69,7 @@ async function loadMultitools() {
   if (!S.path) return;
   const d = await extras();
   $('#uTools').innerHTML = d.multitools.map(m => `<div class="card"><div class="row"><b>${esc(m.name || m.type)}</b>${m.active ? '<span class="badge hot">EQUIPPED</span>' : ''}
-    <span class="muted">${esc(m.type)}${m.large ? ' &middot; large' : ''} &middot; ${m.slots} slots</span></div>
+    <span class="muted">${esc(m.type)}${m.large ? '<span title="The flag the save itself carries. Pistol and rifle above are measured off the model, so if the two ever disagree you can see both."> &middot; large</span>' : ''} &middot; ${m.slots} slots</span></div>
     <div class="form" style="margin-top:8px"><label>Name</label><input id="mt_n${m.index}" value="${esc(m.name)}" placeholder="(unnamed)">
       <label>Seed</label><input id="mt_s${m.index}" class="mono" value="${esc(m.seed)}"><label>Class</label>${classBox(m.class, 'mt_c' + m.index)}</div>
     <div class="row" style="margin-top:8px"><button class="btn primary" data-mt="${m.index}">Save</button><button class="btn" data-mtr="${m.index}">Random seed</button></div></div>`).join('') || '<p class="muted">No multi-tools.</p>';
@@ -145,10 +145,8 @@ async function mbTree() {
   MB.seed = null; $('#mbUse').hidden = true; $('#mbWhat').hidden = true;
   $('#mbFind').hidden = $('#mbStop').hidden = !t.designable;
   if (!t.designable) {
-    box.innerHTML = `<p class="muted" style="margin:0">The ${esc(t.label || 'tool')} is one fixed shape -- the game
-      describes it with nothing to choose from, so there are no parts to pick and nothing to search for. A seed still
-      changes its colours. Preview one and you can put it on a tool of yours.</p>
-      ${t.game_name ? '' : '<p class="muted">The game has no word of its own for this one, so it goes by its model file.</p>'}`;
+    box.innerHTML = `<p class="muted" style="margin:0">One fixed shape: nothing to pick, and a seed only changes
+      its colours.${t.game_name ? '' : ' Named after its model file.'}</p>`;
     mbShowSeed($('#mbSeed').value.trim() || randomSeed());
     return;
   }
@@ -166,6 +164,9 @@ async function mbBreakdown(seed) {
   const box = $('#mbWhat');
   try {
     const r = await api(`/api/parts?ship=${encodeURIComponent(mbKind())}&seed=${encodeURIComponent(seed)}`);
+    /* What the seed grew. A standard tool comes out a pistol or a rifle depending on how long
+       it is, and one seed in twenty-one grows one of the rare three instead. */
+    if (r.type) $('#mbStatus').textContent = `Seed ${seed}: a ${r.type}.`;
     /* The name already says which group it belongs to ("Stock plate 7"), so printing the group
        as well only says it twice. It stays on hover, with the game's own id. */
     box.innerHTML = r.parts.map(p => `<div title="${esc(p.group)} &middot; ${esc(p.id)}">${'&nbsp;&nbsp;&nbsp;'.repeat(p.depth)}<b>${esc(p.name || p.id)}</b>
@@ -191,7 +192,7 @@ function mbPreview() {
       if (head.groups.length) return;
       VIEWERS.mbPreview?.destroy(); delete VIEWERS.mbPreview;
       box.classList.remove('v3d');
-      box.innerHTML = '<span class="muted">These parts draw nothing on their own. Pick a few more rows and it appears.</span>';
+      box.innerHTML = '<span class="muted">These parts draw nothing on their own. Pick a few more rows.</span>';
     });
   }, 250);
 }
@@ -243,11 +244,9 @@ async function mbUse(seed) {
   // game has not been watched doing that to an existing tool, so it is called out.
   const swapping = was && was.kind !== kind;
   if (!confirm(`Give "${which}" the seed ${seed}?\n\n` +
-    'Its shape and colours all change. Its name, class and everything installed in it stay as they are. ' +
-    'A backup is made first.' +
-    (swapping ? `\n\nThis also turns it into a ${mbType().label || kind}. That writes a different model into the `
-      + 'save, which the game itself only does when it hands you a new tool -- it should load, but check it in game '
-      + 'before you rely on it.' : ''))) return;
+    'Shape and colours change; its name, class and contents stay. A backup is made first.' +
+    (swapping ? `\n\nThis also makes it a ${mbType().label || kind}, which the game only does when it hands you a `
+      + 'new tool -- check it in game.' : ''))) return;
   await post('/api/extras', {path: S.path, action: 'multitool', index: +index, seed, model: kind});
   toast('Multi-tool rebuilt. Backup made.');
   EXTRAS = null;

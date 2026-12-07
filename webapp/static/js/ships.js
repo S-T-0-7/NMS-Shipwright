@@ -39,9 +39,7 @@ function selectStored(slot) {
     <h2 style="margin:0">${esc(s.name || '(unnamed)')} <span class="muted" style="font-weight:400">&middot; ${esc(s.category)} &middot; in storage</span></h2>
     <div class="hero" id="sView" style="margin-top:10px">${s.ship ? '' : `<span class="muted">${s.is_procedural ? 'No 3D model for this ship type yet' : 'Fixed model: the seed does not change its look'}</span>`}</div>
     <div class="row" style="margin-top:10px"><code>${esc(s.seed)}</code></div>
-    <p class="muted" style="margin:8px 0 0">This ship is in storage. It is shown here so you can see what you have put away;
-      the app does not write to storage slots, so its seed, stats and paint cannot be changed from here.
-      Take it out in game to edit it.</p>`;
+    <p class="muted" style="margin:8px 0 0">In storage, so it cannot be edited here. Take it out in game first.</p>`;
   if (s.ship) show3d('sView', modelUrl(s.ship, 'seed=' + encodeURIComponent(s.seed)));
 }
 
@@ -65,12 +63,12 @@ function selectShip(slot) {
       <button class="btn primary" id="sApply">${ic('check')}Apply seed</button>
       <button class="btn" id="sReroll">${ic('dice')}Reroll</button>
       ${s.ship ? `<button class="btn ghost" id="sEdit">${ic('sliders')}Change its parts</button>` : ''}</div>
-    ${s.ship ? '<p class="muted" style="margin:6px 0 0">"Change its parts" opens this ship in the Designer with its own parts filled in.</p>' : ''}
+    ${s.ship ? '<p class="muted" style="margin:6px 0 0">"Change its parts" opens it in the Designer.</p>' : ''}
     <h3>Stats</h3>
     <div class="card" style="padding:14px" id="sStats"><span class="muted">Loading...</span></div>
     <h3>Recolour</h3>
-    <p class="muted" style="margin:0 0 8px">Step 1: click a part of the ship below. Step 2: click a colour. The preview above updates as you pick.
-      Step 3: press Save these colours. ${s.paint ? '<b>This ship is painted by you.</b>' : 'This ship still uses its own colours.'}</p>
+    <p class="muted" style="margin:0 0 8px">Click a part, then a colour, then Save.
+      ${s.paint ? '<b>This ship is painted by you.</b>' : 'This ship still uses its own colours.'}</p>
     <div class="row" id="pChips"></div>
     <p class="warn" id="pFixed" hidden></p>
     <div class="row" style="margin-top:8px">
@@ -123,7 +121,7 @@ function selectShip(slot) {
   if ($('#sLook')) guard(async () => {
     const l = await api(`/api/look?ship=${encodeURIComponent(s.ship)}&seed=${encodeURIComponent(s.seed)}`);
     if (S.slot !== slot || !$('#sLook')) return;
-    $('#sLook').innerHTML = !l.seed_driven ? '<span class="muted">Sentinel colours come from their parts and the Recolour section above, not the seed.</span>'
+    $('#sLook').innerHTML = !l.seed_driven ? '<span class="muted">From their parts and Recolour above, not the seed.</span>'
       : `<div class="row">${Object.entries(l.colours).map(([k, c]) => `<span class="chip"><span class="sw" style="background:${hex(c.rgb)}"></span> ${esc(k)} <span class="muted">#${c.index}</span></span>`).join(' ')}</div>
          <p style="margin:8px 0 4px">Hull finish: <b>${esc(cap(l.keys.mode) || 'plain')}</b>${s.paint ? '<span class="muted"> (your Recolour overrides these colours in game)</span>' : ''}</p>
          <div class="decals">${l.textures.filter(t => t.option).map(t => `<div><span class="sw" style="background:${t.rgb ? hex(t.rgb) : 'transparent'}"></span>
@@ -140,8 +138,8 @@ function selectShip(slot) {
 const GLYPHS = ['Sunset', 'Bird', 'Face', 'Diplo', 'Eclipse', 'Balloon', 'Boat', 'Bug', 'Dragonfly', 'Galaxy', 'Voxel', 'Fish', 'Tent', 'Rocket', 'Tree', 'Atlas'];
 function originHtml(s) {
   if (!s.ship) return '<p class="muted" style="margin:0">Fixed model: not generated from a star system.</p>';
-  if (!s.origin || !s.origin.length) return `<p class="muted" style="margin:0">No star system generates this exact seed. Seeds from rerolls or the Designer
-    only exist in your save; ships the game made (bought, crashed, interceptors) trace back to the system they came from.</p>`;
+  if (!s.origin || !s.origin.length) return `<p class="muted" style="margin:0">No star system generates this seed, so it is
+    a reroll or a design: it exists only in your save.</p>`;
   /* Every row here has been generated and checked, so `where` says what is waiting at the
      address. A row without one could not be generated at all -- say so rather than send
      someone across the galaxy on it. */
@@ -401,7 +399,7 @@ function newShipPanel() {
     <p class="muted" id="nSlotNote" style="margin:8px 0 0"></p>
     <div class="hero" id="nPrev" style="margin-top:12px"></div>
     <div class="row" style="margin-top:12px"><button class="btn primary" id="nCreate">${ic('plus')}Create ship</button><button class="btn ghost" id="nCancel">Cancel</button></div>
-    <p class="muted">Tip: design it in the Designer first and paste the seed here. Replacing a slot keeps that ship's inventory &amp; tech; filling an empty slot copies the inventory you pick, or a standard empty one. Recolour afterwards from the ship page.</p>`;
+    <p class="muted">Replacing a slot keeps that ship's inventory and tech; an empty slot gets the one you pick.</p>`;
   $('#nSlot').value = String(firstEmpty);
   const special = () => S.models.find(x => x.ship === $('#nModel').value)?.special;
   const prev = () => {

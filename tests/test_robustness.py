@@ -1874,7 +1874,49 @@ class AToolKnowsWhatKindItIs(unittest.TestCase):
         self.assertEqual(tool_type_name(f, "0x11"), "Starter Multi-Tool")
         self.assertEqual(tool_type_name(f, "0x66"), "Experimental Multi-Tool")
         self.assertEqual(tool_type_name(f, "0x33"), "Alien Multi-Tool")
-        self.assertEqual(tool_type_name(f, "0xDEADBEEF"), "Multi-Tool")
+        self.assertEqual(tool_type_name(f, "0xDEADBEEF"), "Pistol Multi-Tool")   # an ordinary one
+
+    def test_a_long_tool_is_a_rifle_and_a_short_one_a_pistol(self):
+        """The game names both but never says which it is building, so it is measured."""
+        from nms_save.extras import TOOL_MODELS
+        from webapp.common import tool_shape, tool_type_name
+        f = TOOL_MODELS["multitool"]
+        self.assertEqual(tool_shape("multitool", "0x3"), "Rifle")
+        self.assertEqual(tool_shape("multitool", "0x1"), "Pistol")
+        self.assertEqual(tool_type_name(f, "0x3"), "Rifle Multi-Tool")
+        self.assertEqual(tool_type_name(f, "0x1"), "Pistol Multi-Tool")
+
+    def test_nothing_but_the_standard_tool_is_measured_this_way(self):
+        """A staff is a staff at any length -- at nearly four units it would otherwise come out
+        the longest rifle in the game -- and the rare three are types of their own."""
+        from nms_save.extras import TOOL_MODELS
+        from webapp.common import tool_shape, tool_type_name
+        for kind, filename in TOOL_MODELS.items():
+            if kind == "multitool":
+                continue
+            self.assertIsNone(tool_shape(kind, "0x3"), kind)
+            self.assertNotIn("Rifle", tool_type_name(filename, "0x3"), kind)
+            self.assertNotIn("Pistol", tool_type_name(filename, "0x3"), kind)
+        for seed, word in (("0x11", "Starter"), ("0x66", "Experimental"), ("0x33", "Alien")):
+            name = tool_type_name(TOOL_MODELS["multitool"], seed)
+            self.assertTrue(name.startswith(word), name)
+
+    def test_the_line_is_drawn_through_a_valley(self):
+        """Both shapes really are shapes: the lengths come in two heaps with the line between
+        them, and in a sample of a hundred no tool lands anywhere near it."""
+        from nms_procgen import generator, model3d
+        from webapp.common import RIFLE_LENGTH
+        seen = {"Pistol": 0, "Rifle": 0}
+        for seed in range(100):
+            if "_MULTITOOL_NORMAL" not in [p for _, p in generator.generate(seed, "multitool")]:
+                continue
+            lo, hi = model3d.ship_model(seed, "multitool")["bounds"]
+            length = hi[2] - lo[2]
+            self.assertGreater(abs(length - RIFLE_LENGTH), 0.03,
+                               f"seed {seed} is {length:.3f} long, right on the line")
+            seen["Rifle" if length >= RIFLE_LENGTH else "Pistol"] += 1
+        self.assertGreater(seen["Pistol"], 10, "no short tools in a hundred seeds")
+        self.assertGreater(seen["Rifle"], 10, "no long tools in a hundred seeds")
 
     def test_a_tool_with_no_model_at_all_still_gets_a_word(self):
         from webapp.common import tool_type_name

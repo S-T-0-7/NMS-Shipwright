@@ -128,9 +128,8 @@ $('#bKeepSave').onclick = () => guard(async () => {
   const have = (await api('/api/backups?path=' + encodeURIComponent(S.path))).backups.length;
   const doomed = keep ? Math.max(0, have - keep) : 0;
   if (doomed && !confirm(`Keep the newest ${keep} backups of each save?\n\n` +
-      `${doomed} older backup${doomed === 1 ? '' : 's'} of this save will be deleted now, and ` +
-      'from here on the oldest is deleted whenever a new one is made. Deleted backups cannot be ' +
-      'brought back.')) return;
+      `${doomed} older backup${doomed === 1 ? '' : 's'} of this save will be deleted now, and the ` +
+      'oldest from here on. This cannot be undone.')) return;
   const d = await post('/api/backups/keep', {path: S.path, keep});
   toast(d.removed ? `Keeping the newest ${d.keep}. Deleted ${d.removed} older backup${d.removed === 1 ? '' : 's'}.`
                   : (d.keep ? `Keeping the newest ${d.keep}. Nothing needed deleting.` : 'Keeping every backup.'));

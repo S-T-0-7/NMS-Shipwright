@@ -34,10 +34,10 @@ function loosen(minutes) {
   return dropped;
 }
 function showEdit() {
-  $('#dEdit').innerHTML = S.edit ? `<div class="card edit">Editing <b>slot ${S.edit.slot}</b> (${esc(S.edit.name)}): its parts are filled in below,
-    and "Into your save" now points at that ship. Change what you like, then search for a seed.
+  $('#dEdit').innerHTML = S.edit ? `<div class="card edit">Editing <b>slot ${S.edit.slot}</b> (${esc(S.edit.name)}): its parts are
+    filled in below. Change what you like, then search for a seed.
     <div class="row" style="margin-top:8px"><button class="btn" id="dLoosen">Make it searchable</button>
-      <span class="muted">sets the fiddliest details back to "Any" -- every part you pin makes the search slower</span>
+      <span class="muted" title="Every part you pin makes the search slower">puts the fiddliest details back to "Any"</span>
       <span style="flex:1"></span><button class="btn" id="dEditStop">Stop editing</button></div></div>` : '';
   if (!S.edit) return;
   $('#dEditStop').onclick = () => { S.edit = null; showEdit(); fillTargets(); };
@@ -313,7 +313,7 @@ const cap = m => m ? m[0] + m.slice(1).toLowerCase() : '';
 function renderLookPicker() {
   const box = $('#dLook'), o = S.lookOpts;
   if (o.no_seed_look.includes($('#dShip').value)) {
-    box.innerHTML = '<b>Colours</b><p class="muted" style="margin:6px 0 0">Sentinel colours come from their parts and your paint, not the seed. Use Recolour on the My Ships page.</p>';
+    box.innerHTML = '<b>Colours</b><p class="muted" style="margin:6px 0 0">Set by their parts and your paint, not the seed. Use Recolour on My Ships.</p>';
     return;
   }
   const palOf = k => LOOK_ROWS.find(r => r[0] === k)[2];
@@ -377,7 +377,7 @@ function preview() {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(async () => {
     const parts = wanted(), box = $('#dPreview');
-    if (!parts.length) { VIEWERS.dPreview?.destroy(); delete VIEWERS.dPreview; box.classList.remove('v3d'); box.innerHTML = '<span class="muted">Clean slate. Pick a part and it appears here, piece by piece.</span>'; return; }
+    if (!parts.length) { VIEWERS.dPreview?.destroy(); delete VIEWERS.dPreview; box.classList.remove('v3d'); box.innerHTML = '<span class="muted">Pick a part and it appears here.</span>'; return; }
     const url = modelUrl($('#dShip').value, 'parts=' + encodeURIComponent(parts.join(',')));
     if (VIEWERS.dPreview) VIEWERS.dPreview.load(url).catch(e => toast(e.message, true));
     else show3d('dPreview', url);

@@ -17,6 +17,10 @@
   _LSIDEACC_, _TS5A_, _B33FACC_. Now it says left-side fitting, stock plate, barrel fin fitting.
 - **Your tool says what it is.** The list calls each one by the game's own word for it --
   Experimental, Alien, Sentinel, Atlantid, Voltaic Staff -- instead of the name of a file.
+- **Pistols and rifles.** An ordinary multi-tool is one or the other, and the game never writes
+  down which, so the tool measures it: short ones are pistols, long ones rifles. The barrel is
+  what decides, so the barrel list says which shape each one makes -- pick barrel 2 or 4 and you
+  will get a rifle. Staffs are left out of this; a staff is a staff at any length.
 - **See what a seed made.** Preview a seed and you get the list of parts it chose, in the same
   plain words, so you can tell what you are looking at.
 - **Fixed: a staff with an empty slot came out covered in an orange ghost.** That ghost is the
