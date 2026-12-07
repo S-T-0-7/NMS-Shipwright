@@ -157,7 +157,13 @@ def api_model():
     parts = [p for p in a.get("parts", "").split(",") if p] if "parts" in a else None
     seed = a.get("seed") or "0x0"
     colours = {}
-    if parts is None and ship not in NO_SEED_LOOK and ship not in model3d.SPECIAL_SCENES:
+    #  Half the multi-tools the game builds are not coloured by their seed at all: their
+    #  materials carry no palette, so whatever seed grew them they come out the same. Sending
+    #  a colour for those painted a tool the game never paints -- an Atlantid tool in whatever
+    #  red or green the seed happened to draw. They are left to the viewer's own greys, which
+    #  is as close as this gets to the fixed texture underneath.
+    unpainted = ship in TOOLS and not textures.seed_paints(ship)
+    if parts is None and not unpainted and ship not in NO_SEED_LOOK and ship not in model3d.SPECIAL_SCENES:
         try:
             cols = textures.ship_look(seed, ship)["colours"]
             colours = {"paint": cols["primary"]["rgb"], "secondary": cols["secondary"]["rgb"],
@@ -173,7 +179,7 @@ def api_model():
     #  A ship's body takes Paint/Primary. A multi-tool's takes Paint/Unique, which is a different
     #  colour off the same palette and has no slot of its own here, so it is read off the tool's
     #  own texture picks and put in the slot its body is drawn with.
-    if ship in ("multitool", "staff") and colours:
+    if ship in TOOLS and colours:
         try:
             for t in textures.ship_look(seed, ship)["textures"]:
                 if t["palette"] == "Paint" and t["alt"] == "Unique" and t["rgb"]:
@@ -237,7 +243,8 @@ def api_multitool_types():
     for k in TOOL_CHOICES:
         n = choices_in(k)
         out.append({"ship": k, "label": SHIP_LABELS.get(k, k), "model": extras.TOOL_MODELS[k],
-                    "designable": bool(n), "choices": n, "game_name": k in TOOL_NAMED_BY_GAME})
+                    "designable": bool(n), "choices": n, "game_name": k in TOOL_NAMED_BY_GAME,
+                    "painted": textures.seed_paints(k)})
     return jsonify(out)
 
 @functools.lru_cache(maxsize=None)
