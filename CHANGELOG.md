@@ -10,6 +10,22 @@
   hunts for a seed that makes them, like the ship Designer does. Staffs too. Only real parts
   are on offer, so you can't end up with something the game wouldn't give you.
 - **Fixed: multi-tools were all grey.** They're painted now, in the two colours the seed picks.
+- **Every multi-tool the game has.** The page offered two. The game builds sixteen, and the
+  rest were always within reach -- Sentinel, Atlantid, Exotic, the staffs the Autophage carry,
+  the grub cannon, even the fishing rod. Pick one and put it on a tool of yours.
+- **Parts have names.** The builder used to list them the way the game's files spell them:
+  _LSIDEACC_, _TS5A_, _B33FACC_. Now it says left-side fitting, stock plate, barrel fin fitting.
+- **Your tool says what it is.** The list calls each one by the game's own word for it --
+  Experimental, Alien, Sentinel, Atlantid, Voltaic Staff -- instead of the name of a file.
+- **See what a seed made.** Preview a seed and you get the list of parts it chose, in the same
+  plain words, so you can tell what you are looking at.
+- **Fixed: a staff with an empty slot came out covered in an orange ghost.** That ghost is the
+  game's own builder showing you what could go there; it is not part of the staff. Nearly half
+  of all staffs have an empty slot, and the one over the head was bigger than the staff.
+- **Fixed: multi-tools lit both firing modes at once.** The little icons under your thumb come
+  in two sets, laser and bolt, and the game shows one. Both were drawn, on top of each other.
+- **Fixed: a ship could be given a multi-tool as its model.** The list of models to change a
+  ship to had the multi-tool and the staff in it.
 - **Build and find freighters.** On the Fleet page: look up a system to see the freighters that
   warp in with its fleet, or pick parts and search for a seed. Your base and cargo stay put.
 - **Fixed: freighters in the lists were unrecognisable** -- drawn so close up you saw one hull

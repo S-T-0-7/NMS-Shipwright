@@ -1,0 +1,430 @@
+[
+ {
+  "id": "_2_",
+  "name": "Rig leftover"
+ },
+ {
+  "id": "_3_",
+  "name": "Rig leftover"
+ },
+ {
+  "id": "_AB1ACC_",
+  "name": "Barrel fitting"
+ },
+ {
+  "id": "_AB2ACC_",
+  "name": "Barrel fitting"
+ },
+ {
+  "id": "_AB5ACC_",
+  "name": "Barrel tip fitting"
+ },
+ {
+  "id": "_AB5END_",
+  "name": "Barrel tip"
+ },
+ {
+  "id": "_ABACC_",
+  "name": "Body fitting"
+ },
+ {
+  "id": "_ABARREL_",
+  "name": "Barrel"
+ },
+ {
+  "id": "_ALIENBASE_",
+  "name": "Body"
+ },
+ {
+  "id": "_ALIENCLIP_",
+  "name": "Clip"
+ },
+ {
+  "id": "_ALIENSTOCK_",
+  "name": "Stock"
+ },
+ {
+  "id": "_AMWHEEL_",
+  "name": "Mode wheel"
+ },
+ {
+  "id": "_ASACC_",
+  "name": "Stock fitting"
+ },
+ {
+  "id": "_B1EXTACC_",
+  "name": "Barrel extension"
+ },
+ {
+  "id": "_B1S2A1_",
+  "name": "Barrel side detail"
+ },
+ {
+  "id": "_B1S2AC_",
+  "name": "Barrel side fitting"
+ },
+ {
+  "id": "_B1SIDES_",
+  "name": "Barrel sides"
+ },
+ {
+  "id": "_B1TBAR1_",
+  "name": "Barrel top bar"
+ },
+ {
+  "id": "_B1TBAR2_",
+  "name": "Barrel top bar"
+ },
+ {
+  "id": "_B1TOP2_",
+  "name": "Barrel top plate"
+ },
+ {
+  "id": "_B1TOP_",
+  "name": "Barrel top"
+ },
+ {
+  "id": "_B1VENTACC_",
+  "name": "Barrel vent"
+ },
+ {
+  "id": "_B2ACC_",
+  "name": "Barrel fitting"
+ },
+ {
+  "id": "_B2A_",
+  "name": "Barrel top fitting"
+ },
+ {
+  "id": "_B2BACC_",
+  "name": "Barrel bend fitting"
+ },
+ {
+  "id": "_B2BARS_",
+  "name": "Barrel bars"
+ },
+ {
+  "id": "_B2BEND_",
+  "name": "Barrel bend"
+ },
+ {
+  "id": "_B2EXT_",
+  "name": "Barrel extension"
+ },
+ {
+  "id": "_B2FLAPS_",
+  "name": "Barrel flaps"
+ },
+ {
+  "id": "_B2T1R2_",
+  "name": "Barrel top bar end"
+ },
+ {
+  "id": "_B2T1R_",
+  "name": "Barrel top bar"
+ },
+ {
+  "id": "_B2WHEEL_",
+  "name": "Barrel wheel"
+ },
+ {
+  "id": "_B32EXT_",
+  "name": "Barrel extension"
+ },
+ {
+  "id": "_B33CABLE_",
+  "name": "Cable"
+ },
+ {
+  "id": "_B33CACC_",
+  "name": "Cable fitting"
+ },
+ {
+  "id": "_B33FACC_",
+  "name": "Barrel fin fitting"
+ },
+ {
+  "id": "_B33FIN_",
+  "name": "Barrel fin"
+ },
+ {
+  "id": "_B33GRIP_",
+  "name": "Foregrip"
+ },
+ {
+  "id": "_B33VENT_",
+  "name": "Barrel vent"
+ },
+ {
+  "id": "_B3CAP_",
+  "name": "Barrel cap"
+ },
+ {
+  "id": "_B3TACC_",
+  "name": "Barrel cap fitting"
+ },
+ {
+  "id": "_B3TEND_",
+  "name": "Barrel cap tip"
+ },
+ {
+  "id": "_B3TOP_",
+  "name": "Barrel cap top"
+ },
+ {
+  "id": "_B4CACC_",
+  "name": "Barrel cap fitting"
+ },
+ {
+  "id": "_B4CAP_",
+  "name": "Barrel cap"
+ },
+ {
+  "id": "_B4CEND_",
+  "name": "Barrel cap tip"
+ },
+ {
+  "id": "_B4E2_",
+  "name": "Barrel end detail"
+ },
+ {
+  "id": "_B4END_",
+  "name": "Barrel end"
+ },
+ {
+  "id": "_B4EXT_",
+  "name": "Barrel extension"
+ },
+ {
+  "id": "_B4GRIP_",
+  "name": "Foregrip"
+ },
+ {
+  "id": "_B4WHEEL_",
+  "name": "Barrel wheel"
+ },
+ {
+  "id": "_B5ACC_",
+  "name": "Barrel fitting"
+ },
+ {
+  "id": "_B5C21_",
+  "name": "Barrel cap tip"
+ },
+ {
+  "id": "_B5C2_",
+  "name": "Barrel cap detail"
+ },
+ {
+  "id": "_B5CAP_",
+  "name": "Barrel cap"
+ },
+ {
+  "id": "_BARREL_",
+  "name": "Barrel"
+ },
+ {
+  "id": "_G1ACC_",
+  "name": "Grip wrap"
+ },
+ {
+  "id": "_GRIP_",
+  "name": "Grip"
+ },
+ {
+  "id": "_GUNMODE_",
+  "name": "Mode icons"
+ },
+ {
+  "id": "_L6ACC1_",
+  "name": "Left-side fitting part"
+ },
+ {
+  "id": "_L6RA_",
+  "name": "Right-side fitting part"
+ },
+ {
+  "id": "_LS32_",
+  "name": "Left-side plate detail"
+ },
+ {
+  "id": "_LS6ACC_",
+  "name": "Left-side fitting detail"
+ },
+ {
+  "id": "_LS6RACC_",
+  "name": "Right-side fitting detail"
+ },
+ {
+  "id": "_LS6R_",
+  "name": "Right-side fitting"
+ },
+ {
+  "id": "_LSA1W_",
+  "name": "Left-side wheel"
+ },
+ {
+  "id": "_LSA4_",
+  "name": "Left-side detail"
+ },
+ {
+  "id": "_LSACC3_",
+  "name": "Left-side plate"
+ },
+ {
+  "id": "_LSIDEACC_",
+  "name": "Left-side fitting"
+ },
+ {
+  "id": "_MAG1CLIP_",
+  "name": "Magazine clip"
+ },
+ {
+  "id": "_MAG2BARREL_",
+  "name": "Magazine barrel"
+ },
+ {
+  "id": "_MAGSLOT_",
+  "name": "Magazine"
+ },
+ {
+  "id": "_MULTITOOL_",
+  "name": "Type"
+ },
+ {
+  "id": "_PAMMO_",
+  "name": "Ammo"
+ },
+ {
+  "id": "_PB1ACC_",
+  "name": "Barrel fitting"
+ },
+ {
+  "id": "_PBARREL_",
+  "name": "Barrel"
+ },
+ {
+  "id": "_PBASE_",
+  "name": "Body"
+ },
+ {
+  "id": "_PBCABLE_",
+  "name": "Cable"
+ },
+ {
+  "id": "_PGRIPACC_",
+  "name": "Grip fitting"
+ },
+ {
+  "id": "_PGRIP_",
+  "name": "Grip"
+ },
+ {
+  "id": "_PMBACC_",
+  "name": "Magazine fitting"
+ },
+ {
+  "id": "_PSACC_",
+  "name": "Side fitting"
+ },
+ {
+  "id": "_PSCREEN_",
+  "name": "Screen"
+ },
+ {
+  "id": "_PSTOCK_",
+  "name": "Stock"
+ },
+ {
+  "id": "_PTVENT_",
+  "name": "Top vent"
+ },
+ {
+  "id": "_RAILINGS_",
+  "name": "Railings"
+ },
+ {
+  "id": "_SBACC_",
+  "name": "Barrel fitting"
+ },
+ {
+  "id": "_SBARREL_",
+  "name": "Barrel"
+ },
+ {
+  "id": "_SBASE_",
+  "name": "Body"
+ },
+ {
+  "id": "_SCREEN_",
+  "name": "Screen"
+ },
+ {
+  "id": "_SGMODE_",
+  "name": "Mode icons"
+ },
+ {
+  "id": "_SGRIP_",
+  "name": "Grip"
+ },
+ {
+  "id": "_SMW_",
+  "name": "Mode wheel"
+ },
+ {
+  "id": "_SSCREEN_",
+  "name": "Screen"
+ },
+ {
+  "id": "_TOOLBASE_",
+  "name": "Body"
+ },
+ {
+  "id": "_TOOLSTOCK_",
+  "name": "Stock"
+ },
+ {
+  "id": "_TS1A_",
+  "name": "Stock detail"
+ },
+ {
+  "id": "_TS2ACC_",
+  "name": "Stock fitting"
+ },
+ {
+  "id": "_TS3A_",
+  "name": "Stock detail"
+ },
+ {
+  "id": "_TS4A_",
+  "name": "Stock fitting"
+ },
+ {
+  "id": "_TS5A_",
+  "name": "Stock plate"
+ },
+ {
+  "id": "_TS6A_",
+  "name": "Stock detail"
+ },
+ {
+  "id": "_MULTITOOL_ALIENXRARE",
+  "name": "Alien (rare)"
+ },
+ {
+  "id": "_MULTITOOL_ALTXRARE",
+  "name": "One of the rare three (rare)"
+ },
+ {
+  "id": "_MULTITOOL_NORMAL",
+  "name": "Standard"
+ },
+ {
+  "id": "_MULTITOOL_PRISTINEXRARE",
+  "name": "Experimental (rare)"
+ },
+ {
+  "id": "_MULTITOOL_STARTXRARE",
+  "name": "Starter tool (rare)"
+ }
+]

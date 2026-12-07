@@ -1,0 +1,26 @@
+[
+ {
+  "id": "_MULTITOOL_",
+  "name": "Type"
+ },
+ {
+  "id": "_MULTITOOL_SENTINEL",
+  "name": "Sentinel"
+ },
+ {
+  "id": "_SENTINEL_",
+  "name": "Shape"
+ },
+ {
+  "id": "_SENTINEL_PISTOL",
+  "name": "Pistol"
+ },
+ {
+  "id": "_SENTINEL_GUN",
+  "name": "Gun"
+ },
+ {
+  "id": "_SCREEN_",
+  "name": "Screen"
+ }
+]
