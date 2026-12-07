@@ -17,9 +17,11 @@ from flask import Blueprint, Response, jsonify, request
 from nms_procgen import model3d, ROOTS, explain, load_descriptor, ref_to_descriptor, textures
 from nms_procgen.fastsearch import fast_search, measure
 from nms_save import gamefiles, gameversion, player, save, ships
+from webapp.version import VERSION
 
-from webapp.common import (GameRunning, JOBS, NO_SEED_LOOK, ROOT, SHIP_LABELS, body, game_running,
-                           limit_seconds, model_filename, open_save, parse_look, part_label, part_names,
+from webapp.common import (GameRunning, JOBS, NO_SEED_LOOK, ROOT, SHIP_LABELS,
+                           TOOL_NAMED_BY_GAME, TOOLS, body, choices_in, game_running, group_label, limit_seconds,
+                           model_filename, open_save, option_label, parse_look, part_names,
                            ship_alias, write)
 
 bp = Blueprint("designer", __name__)
@@ -29,7 +31,8 @@ bp = Blueprint("designer", __name__)
 def api_parts():
     ship, seed = request.args.get("ship", "fighter"), request.args.get("seed", "0x0")
     names = part_names(ship if ship in ROOTS else ship_alias(ship) or "")
-    return jsonify({"parts": [{"depth": d, "group": g, "id": pid, "name": part_label(names, pid), "label": label,
+    return jsonify({"parts": [{"depth": d, "group": g, "group_label": group_label(names, g), "id": pid,
+                               "name": option_label(names, g, pid), "label": label,
                                "choices": len(alts) + 1} for d, g, pid, alts, label in explain(seed, ship)]})
 
 
@@ -72,11 +75,15 @@ _building: dict = {}                   # key -> Event, so the same ship is only 
 
 
 def _build_tag() -> str:
+    #  The app's own version is in here as well as the game's. A cached model must not outlive
+    #  the code that built it either: a release that changes what gets drawn -- a part that used
+    #  to be drawn and should not be, say -- would otherwise go unnoticed by every browser still
+    #  holding yesterday's copy, until the game itself was next patched.
     try:
         b = gameversion.check()["build"]
-        return "%d.%d.%d" % (b["exe"][0], b["exe"][1], b["paks"])
+        return "%s.%d.%d.%d" % (VERSION, b["exe"][0], b["exe"][1], b["paks"])
     except Exception:       # no game found: the cache still works, it just has nothing to pin to
-        return "0"
+        return VERSION
 
 
 def _model_cached(key):
@@ -193,8 +200,12 @@ def api_model():
 #  the thing it really does. The tree, preview and seed search still take them; only this list
 #  leaves them out.
 FREIGHTERS = ("freighter", "capital_freighter")
-TOOLS = ("multitool", "staff")
-NOT_FLOWN = FREIGHTERS + TOOLS
+NOT_FLOWN = FREIGHTERS + tuple(TOOLS)
+#  The second sentinel model is left out of the list to choose from: its scene is a different
+#  file but draws the same shape as the first, down to the last vertex and the same textures,
+#  so offering both would be offering the same tool twice. A save already holding it is still
+#  named and drawn.
+TOOL_CHOICES = tuple(t for t in TOOLS if t != "sentinel_tool_b")
 
 
 @bp.route("/api/design/types")
@@ -209,9 +220,16 @@ def api_freighter_types():
 
 @bp.route("/api/multitool/types")
 def api_multitool_types():
-    """The multi-tools with enough in them to design, and the model each one is in a save."""
+    """Every multi-tool the game builds: what it is called, the model it is, and whether there
+    is anything in it to design. Two of them have parts to choose from; the rest are one shape
+    each, so a seed only changes their colours."""
     from nms_save import extras
-    return jsonify([{"ship": k, "label": SHIP_LABELS.get(k, k), "model": extras.TOOL_MODELS[k]} for k in TOOLS])
+    out = []
+    for k in TOOL_CHOICES:
+        n = choices_in(k)
+        out.append({"ship": k, "label": SHIP_LABELS.get(k, k), "model": extras.TOOL_MODELS[k],
+                    "designable": bool(n), "choices": n, "game_name": k in TOOL_NAMED_BY_GAME})
+    return jsonify(out)
 
 @functools.lru_cache(maxsize=None)
 def design_tree(ship):
@@ -230,9 +248,9 @@ def design_tree(ship):
                     p = ref_to_descriptor(r)
                     if p:
                         kids += groups(load_descriptor(p))
-                opts.append({"id": o["id"], "name": part_label(names, o["id"]), "children": kids,
-                             "weight": option_weight(o)})
-            out.append({"type": g["type"], "options": opts})
+                opts.append({"id": o["id"], "name": option_label(names, g["type"], o["id"]),
+                             "children": kids, "weight": option_weight(o)})
+            out.append({"type": g["type"], "label": group_label(names, g["type"]), "options": opts})
         return out
 
     return groups(load_descriptor(ROOTS[ship]))  # relative to wherever the part data lives

@@ -68,7 +68,8 @@ async function loadFleet() {
 async function loadMultitools() {
   if (!S.path) return;
   const d = await extras();
-  $('#uTools').innerHTML = d.multitools.map(m => `<div class="card"><div class="row"><b>${esc(m.name || m.model)}</b>${m.active ? '<span class="badge hot">EQUIPPED</span>' : ''}<span class="muted">${m.slots} slots</span></div>
+  $('#uTools').innerHTML = d.multitools.map(m => `<div class="card"><div class="row"><b>${esc(m.name || m.type)}</b>${m.active ? '<span class="badge hot">EQUIPPED</span>' : ''}
+    <span class="muted">${esc(m.type)}${m.large ? ' &middot; large' : ''} &middot; ${m.slots} slots</span></div>
     <div class="form" style="margin-top:8px"><label>Name</label><input id="mt_n${m.index}" value="${esc(m.name)}" placeholder="(unnamed)">
       <label>Seed</label><input id="mt_s${m.index}" class="mono" value="${esc(m.seed)}"><label>Class</label>${classBox(m.class, 'mt_c' + m.index)}</div>
     <div class="row" style="margin-top:8px"><button class="btn primary" data-mt="${m.index}">Save</button><button class="btn" data-mtr="${m.index}">Random seed</button></div></div>`).join('') || '<p class="muted">No multi-tools.</p>';
@@ -122,19 +123,35 @@ const MB = {job: null, timer: null, seed: null};
 async function loadToolBuilder() {
   const sel = $('#mbTarget');
   sel.innerHTML = (EXTRAS?.multitools || []).map(m =>
-    `<option value="${m.index}">${esc(m.name || m.model || 'Multi-tool')}${m.active ? ' (equipped)' : ''}</option>`).join('')
+    `<option value="${m.index}">${esc(m.name || m.type || 'Multi-tool')}${m.active ? ' (equipped)' : ''}</option>`).join('')
     || '<option value="">No multi-tool in this save</option>';
   if ($('#mbTree').dataset.built) return;     // the tree is read once and then kept
   $('#mbTree').dataset.built = '1';
   MB.types = await api('/api/multitool/types');
-  $('#mbShip').innerHTML = MB.types.map(t => `<option value="${esc(t.ship)}">${esc(t.label)}</option>`).join('');
+  /* Two of the game's tools are built out of parts; the rest are one shape each. Keeping them
+     apart in the list saves picking one and finding nothing to choose from. */
+  const group = (name, ts) => ts.length
+    ? `<optgroup label="${name}">${ts.map(t => `<option value="${esc(t.ship)}">${esc(t.label)}</option>`).join('')}</optgroup>` : '';
+  $('#mbShip').innerHTML = group('Built from parts', MB.types.filter(t => t.designable))
+    + group('One fixed shape', MB.types.filter(t => !t.designable));
   await mbTree();
 }
 
 const mbKind = () => $('#mbShip').value || 'multitool';
+const mbType = () => (MB.types || []).find(t => t.ship === mbKind()) || {};
 
 async function mbTree() {
-  const box = $('#mbTree');
+  const box = $('#mbTree'), t = mbType();
+  MB.seed = null; $('#mbUse').hidden = true; $('#mbWhat').hidden = true;
+  $('#mbFind').hidden = $('#mbStop').hidden = !t.designable;
+  if (!t.designable) {
+    box.innerHTML = `<p class="muted" style="margin:0">The ${esc(t.label || 'tool')} is one fixed shape -- the game
+      describes it with nothing to choose from, so there are no parts to pick and nothing to search for. A seed still
+      changes its colours. Preview one and you can put it on a tool of yours.</p>
+      ${t.game_name ? '' : '<p class="muted">The game has no word of its own for this one, so it goes by its model file.</p>'}`;
+    mbShowSeed($('#mbSeed').value.trim() || randomSeed());
+    return;
+  }
   box.innerHTML = '<span class="muted">Reading the parts...</span>';
   const tree = await api('/api/design/tree?ship=' + mbKind());
   box.innerHTML = '';
@@ -142,11 +159,28 @@ async function mbTree() {
   mbPreview();
 }
 
+/* What a seed really made: the game's own name for each part it chose, and for a standard tool
+   the kind it came out as -- most seeds grow the ordinary shape, but one in twenty-one grows one
+   of the three rare ones instead. */
+async function mbBreakdown(seed) {
+  const box = $('#mbWhat');
+  try {
+    const r = await api(`/api/parts?ship=${encodeURIComponent(mbKind())}&seed=${encodeURIComponent(seed)}`);
+    /* The name already says which group it belongs to ("Stock plate 7"), so printing the group
+       as well only says it twice. It stays on hover, with the game's own id. */
+    box.innerHTML = r.parts.map(p => `<div title="${esc(p.group)} &middot; ${esc(p.id)}">${'&nbsp;&nbsp;&nbsp;'.repeat(p.depth)}<b>${esc(p.name || p.id)}</b>
+      <span>1 of ${p.choices}</span></div>`).join('');
+    box.hidden = !r.parts.length;
+  } catch (e) {
+    box.hidden = true;
+  }
+}
+
 function mbPreview() {
   clearTimeout(MB.timer);
   MB.timer = setTimeout(() => {
     const parts = wantedIn('#mbTree'), box = $('#mbPreview');
-    $('#mbUse').hidden = true; MB.seed = null;
+    $('#mbUse').hidden = true; MB.seed = null; $('#mbWhat').hidden = true;
     if (!parts.length) {
       VIEWERS.mbPreview?.destroy(); delete VIEWERS.mbPreview;
       box.classList.remove('v3d');
@@ -165,9 +199,11 @@ function mbPreview() {
 function mbShowSeed(seed) {
   if (!seed) throw new Error('Type a seed first.');
   MB.seed = seed;
+  $('#mbSeed').value = seed;
   show3d('mbPreview', modelUrl(mbKind(), 'seed=' + encodeURIComponent(seed)));
   $('#mbUse').hidden = false;
   $('#mbStatus').textContent = `Showing seed ${seed}.`;
+  guard(() => mbBreakdown(seed));
 }
 
 async function mbFind() {
@@ -202,16 +238,16 @@ async function mbUse(seed) {
   if (index === '') throw new Error('There is no multi-tool in this save to put it on.');
   const which = $('#mbTarget').selectedOptions[0].textContent.trim(), kind = mbKind();
   const was = (EXTRAS?.multitools || []).find(m => m.index === +index);
-  // A staff and a pistol are different models, not two shapes of one. Reseeding the kind you
+  // Each kind of tool is its own model, not another shape of one model. Reseeding the kind you
   // already hold is the ordinary case; swapping kind rewrites the model file as well, and the
   // game has not been watched doing that to an existing tool, so it is called out.
-  const swapping = was && (kind === 'staff') !== /staff/i.test(was.model || '');
+  const swapping = was && was.kind !== kind;
   if (!confirm(`Give "${which}" the seed ${seed}?\n\n` +
     'Its shape and colours all change. Its name, class and everything installed in it stay as they are. ' +
     'A backup is made first.' +
-    (swapping ? '\n\nThis also turns it into a ' + (kind === 'staff' ? 'staff' : 'standard multi-tool')
-      + '. That writes a different model into the save, which the game itself only does when it hands you a new '
-      + 'tool -- it should load, but check it in game before you rely on it.' : ''))) return;
+    (swapping ? `\n\nThis also turns it into a ${mbType().label || kind}. That writes a different model into the `
+      + 'save, which the game itself only does when it hands you a new tool -- it should load, but check it in game '
+      + 'before you rely on it.' : ''))) return;
   await post('/api/extras', {path: S.path, action: 'multitool', index: +index, seed, model: kind});
   toast('Multi-tool rebuilt. Backup made.');
   EXTRAS = null;

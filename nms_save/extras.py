@@ -150,16 +150,37 @@ def multitools(readable) -> list[dict]:
             continue
         out.append({"index": i, "name": m.get("Name", ""), "seed": m.get("Seed", [False, "0x0"])[1],
                     "class": m.get("Store", {}).get("Class", {}).get("InventoryClass", "C"),
+                    #  The model file is what the tool is; the page turns it into the word the
+                    #  game uses. "large" is the save's own flag, which is what the game sets on
+                    #  the tools it holds in two hands.
+                    "file": m.get("Resource", {}).get("Filename", ""),
                     "model": os.path.basename(m.get("Resource", {}).get("Filename", "")).split(".")[0].title(),
+                    "large": bool(m.get("IsLarge")),
                     "slots": len(m.get("Store", {}).get("ValidSlotIndices", [])), "active": i == ps.get("ActiveMultioolIndex")})
     return out
 
 
-#  Which model file each designable multi-tool is, as the save spells it. Changing this is what
-#  turns a pistol into a staff; the seed alone only reshapes whatever kind it already is.
+#  Which model file each kind of multi-tool is, as the save spells it. Changing this is what
+#  turns a standard tool into a staff; the seed alone only reshapes whatever kind it already is.
+#  Spelled out rather than worked out, because these strings are written into a save.
+_MT = "MODELS/COMMON/WEAPONS/MULTITOOL/"
 TOOL_MODELS = {
-    "multitool": "MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN",
-    "staff": "MODELS/COMMON/WEAPONS/MULTITOOL/STAFFMULTITOOL.SCENE.MBIN",
+    "multitool": _MT + "MULTITOOL.SCENE.MBIN",
+    "staff": _MT + "STAFFMULTITOOL.SCENE.MBIN",
+    "atlantid": _MT + "ATLASMULTITOOL.SCENE.MBIN",
+    "sentinel_tool": _MT + "SENTINELMULTITOOL.SCENE.MBIN",
+    "sentinel_tool_b": _MT + "SENTINELMULTITOOLB.SCENE.MBIN",
+    "exotic_tool": _MT + "ROYALMULTITOOL.SCENE.MBIN",
+    "swarm_tool": _MT + "SWARMMULTITOOL.SCENE.MBIN",
+    "retro_tool": _MT + "RETROMULTITOOL.SCENE.MBIN",
+    "grub_cannon": _MT + "GRUBCANNONMULTITOOL.SCENE.MBIN",
+    "staff_atlantid": _MT + "STAFFMULTITOOLATLAS.SCENE.MBIN",
+    "staff_bone": _MT + "STAFFMULTITOOLBONE.SCENE.MBIN",
+    "staff_ruin": _MT + "STAFFMULTITOOLRUIN.SCENE.MBIN",
+    "staff_npc": _MT + "STAFFNPCMULTITOOL.SCENE.MBIN",
+    "fishing_rod": _MT + "RODMULTITOOL.SCENE.MBIN",
+    "gravity_gun": _MT + "GRAVITYGUN.SCENE.MBIN",
+    "switch_tool": _MT + "SWITCHMULTITOOL.SCENE.MBIN",
 }
 
 

@@ -8,7 +8,7 @@ from flask import Blueprint, Response, jsonify, request
 
 from nms_save import extras, items
 
-from webapp.common import body, open_save, write
+from webapp.common import body, open_save, ship_alias, tool_type_name, write
 
 bp = Blueprint("inventory", __name__)
 
@@ -34,11 +34,19 @@ def api_items():
     return jsonify(items.search_items(request.args.get("q", ""), request.args.get("type", "")))
 
 
+def tools_in(readable):
+    """The save's multi-tools, each told what kind of tool it is rather than which file it is."""
+    out = []
+    for t in extras.multitools(readable):
+        out.append({**t, "kind": ship_alias(t["file"]), "type": tool_type_name(t["file"], t["seed"])})
+    return out
+
+
 @bp.route("/api/extras", methods=["GET", "POST"])
 def api_extras():
     if request.method == "GET":
         r = open_save(request.args.get("path")).readable
-        return jsonify({"knowledge": extras.knowledge(r), "multitools": extras.multitools(r),
+        return jsonify({"knowledge": extras.knowledge(r), "multitools": tools_in(r),
                         "frigates": extras.frigates(r), "companions": extras.companions(r),
                         "frigate_stats": extras.FRIGATE_STATS})
     b = body()

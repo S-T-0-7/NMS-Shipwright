@@ -16,6 +16,7 @@ M64 = (1 << 64) - 1
 MWC_MULT = 0x5A76F899
 
 _SC = "models/common/spacecraft/"
+_MT = "models/common/weapons/multitool/"
 ROOTS = {
     "fighter": _SC + "fighters/fighter_proc.descriptor.mbin",
     "hauler": _SC + "dropships/dropship_proc.descriptor.mbin",
@@ -29,13 +30,52 @@ ROOTS = {
     "capital_freighter": _SC + "industrial/capitalfreighter_proc.descriptor.mbin",
     # Not a ship, but built the same way out of the same kind of description, so the tree, the
     # generator, the preview and the seed search all take it without knowing the difference.
-    "multitool": "models/common/weapons/multitool/multitool.descriptor.mbin",
-    # The staff is the only other one with a real tree behind it: 9 groups and 31 options
-    # against the standard tool's 103 and 291. The rest of the game's multi-tools -- royal,
-    # sentinel, atlas, swarm, retro, grub cannon -- carry one option per group or fewer, so
-    # their shape is fixed and there is nothing in them to design.
-    "staff": "models/common/weapons/multitool/staffmultitool.descriptor.mbin",
+    #
+    # The standard tool and the staff are the two with a real tree behind them: 103 groups and
+    # 291 options, and 9 and 31. The rest carry one option per group or fewer, so their shape is
+    # fixed -- there is nothing in them to design, but they are still real tools the game builds,
+    # so they are listed here and the page can show one and put it in your hands.
+    "multitool": _MT + "multitool.descriptor.mbin",
+    "staff": _MT + "staffmultitool.descriptor.mbin",
+    "atlantid": _MT + "atlasmultitool.descriptor.mbin",
+    "sentinel_tool": _MT + "sentinelmultitool.descriptor.mbin",
+    "sentinel_tool_b": _MT + "sentinelmultitoolb.descriptor.mbin",
+    "exotic_tool": _MT + "royalmultitool.descriptor.mbin",
+    "swarm_tool": _MT + "swarmmultitool.descriptor.mbin",
+    "retro_tool": _MT + "retromultitool.descriptor.mbin",
+    "grub_cannon": _MT + "grubcannonmultitool.descriptor.mbin",
+    "staff_atlantid": _MT + "staffmultitoolatlas.descriptor.mbin",
+    "staff_bone": _MT + "staffmultitoolbone.descriptor.mbin",
+    "staff_ruin": _MT + "staffmultitoolruin.descriptor.mbin",
+    "staff_npc": _MT + "staffnpcmultitool.descriptor.mbin",
+    "fishing_rod": _MT + "rodmultitool.descriptor.mbin",
+    "gravity_gun": _MT + "gravitygun.descriptor.mbin",
+    "switch_tool": _MT + "switchmultitool.descriptor.mbin",
 }
+
+#  Everything above that is held in your hands rather than flown. They generate like a ship and
+#  the part tree works on them, but none of them goes in a ship slot, so the pages that end in
+#  "put this in slot N" leave them out.
+TOOLS = ("multitool", "staff", "atlantid", "sentinel_tool", "sentinel_tool_b", "exotic_tool",
+         "swarm_tool", "retro_tool", "grub_cannon", "staff_atlantid", "staff_bone", "staff_ruin",
+         "staff_npc", "fishing_rod", "gravity_gun", "switch_tool")
+def choices_in(kind) -> int:
+    """How many groups of this thing's description offer more than one part.
+
+    Nothing to choose means nothing to design: a seed then changes only its colours. Counted
+    from the game's own description rather than listed here, because which tools have choices
+    in them is the game's business and has changed between updates -- the standard tool has 82
+    such groups, the staff 4, and the Atlantid tool 1 (its three shapes).
+    """
+    def count(gs):
+        n = 0
+        for g in gs:
+            n += len(g["opts"]) > 1
+            for o in g["opts"]:
+                for k in o["kids"]:
+                    n += count(k)
+        return n
+    return count(load_descriptor(ROOTS[kind]))
 
 
 def mix64(v):

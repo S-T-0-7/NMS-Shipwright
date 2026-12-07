@@ -260,7 +260,8 @@
     <h3>Build a multi-tool</h3>
     <p class="muted" style="max-width:900px;margin-top:0">The same thing the Designer does for ships, for the tool in your hands. Pick the
       parts you want and the tool hunts through seeds until one of them grows exactly that. Everything offered here comes out of the game's
-      own description of how a multi-tool is put together, so whatever you end up with is one the game could have given you.</p>
+      own description of how a multi-tool is put together, so whatever you end up with is one the game could have given you. Every tool the
+      game builds is in the Kind list: two of them you build part by part, the rest are one shape each and a seed only changes their colours.</p>
     <div class="card" style="padding:12px">
       <div class="row"><label class="muted">Kind</label><select id="mbShip"></select>
         <button class="btn ghost" id="mbReset" data-icon="spin">Reset</button>
@@ -277,6 +278,7 @@
         <div class="row" style="margin-top:8px"><label class="muted">Put it on</label><select id="mbTarget"></select>
           <button class="btn primary" id="mbUse" hidden data-icon="check">Use this seed</button></div>
         <p class="muted" id="mbStatus" style="margin:8px 0 0"></p>
+        <div id="mbWhat" class="parts" hidden></div>
       </div>
     </div>
     <div class="results" id="mbResults" style="margin-top:12px"></div>

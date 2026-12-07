@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from nms_procgen import ROOTS, textures  # noqa: E402
+from nms_procgen.generator import TOOLS, choices_in  # noqa: E402,F401
 from nms_save import gamefiles, gamepath, gameversion, items, quests, save  # noqa: E402
 
 
@@ -24,12 +25,35 @@ STATIC = os.path.join(os.path.dirname(__file__), "static")
 
 SHIP_LABELS = {"fighter": "Fighter", "hauler": "Hauler", "explorer": "Explorer", "shuttle": "Shuttle",
                "exotic": "Exotic", "living": "Living Ship", "solar": "Solar", "sentinel": "Sentinel",
-               "freighter": "Freighter", "capital_freighter": "Capital Freighter",
-               "multitool": "Multi-tool", "staff": "Staff"}
+               "freighter": "Freighter", "capital_freighter": "Capital Freighter"}
 
+#  What the game calls each kind of multi-tool. The first eight words are the game's own: it keeps
+#  a label for every type of tool it can hand you, and these are those labels read out of its
+#  language files -- Pistol and Rifle (BASESTATS_PISTOL_L, _RIFLE_L), Experimental (_PRISTINE_L),
+#  Alien (_ALIEN_L), Exotic (_ROYAL_L), Sentinel (_ROBOGUN_L), Atlantid (_ATLASGUN_L) and Voltaic
+#  Staff (_STAFFGUN_L), in that order, which is the order the game's own switch puts them in.
+#
+#  The game has no word of its own for the rest -- expedition pieces, props and the staffs the
+#  Autophage carry -- so those are named after the model file they are, and the page says so.
+TOOL_LABELS = {"multitool": "Multi-Tool", "staff": "Voltaic Staff",
+               "atlantid": "Atlantid Multi-Tool", "sentinel_tool": "Sentinel Multi-Tool",
+               "sentinel_tool_b": "Sentinel Multi-Tool (second model)",
+               "exotic_tool": "Exotic Multi-Tool", "swarm_tool": "Swarm Multi-Tool",
+               "retro_tool": "Retro Multi-Tool", "grub_cannon": "Grub Cannon",
+               "staff_atlantid": "Atlantid Staff", "staff_bone": "Bone Staff",
+               "staff_ruin": "Ruin Staff", "staff_npc": "NPC Staff",
+               "fishing_rod": "Fishing Rod", "gravity_gun": "Gravity Gun",
+               "switch_tool": "Switch Multi-Tool"}
+#  The ones the game names itself; the others are named after their model file.
+TOOL_NAMED_BY_GAME = frozenset({"multitool", "staff", "atlantid", "sentinel_tool",
+                                "sentinel_tool_b", "exotic_tool"})
+SHIP_LABELS.update(TOOL_LABELS)
 
+#  Models a ship slot can hold. Tools are held, not flown: offering one here let a fighter be
+#  turned into a multi-tool, which is not something the game would ever write.
 SHIP_MODELS = {k: "MODELS/" + v[len("models/"):].upper().replace(".DESCRIPTOR.MBIN", ".SCENE.MBIN")
-               for k, v in ROOTS.items() if k not in ("freighter", "capital_freighter")}
+               for k, v in ROOTS.items()
+               if k not in ("freighter", "capital_freighter") and k not in TOOLS}
 
 
 SPECIAL_SHIPS = {}
@@ -49,8 +73,9 @@ def part_names(ship):
     path = ROOT / "nms_procgen" / "names" / f"{ship}.json"
     names = {}
     if path.exists():
-        for row in json.load(open(path)):
-            names.setdefault(row["id"], row["name"])
+        with open(path, encoding="utf-8") as f:
+            for row in json.load(f):
+                names.setdefault(row["id"].upper(), row["name"])
     return names
 
 
@@ -77,6 +102,68 @@ def humanize(part_id):
 def part_label(names, part_id):
     """Curated name if we have one, otherwise a tidied version of the raw id."""
     return names.get(part_id) or humanize(part_id)
+
+
+def group_label(names, group_type):
+    """What a group of parts is, as a person would say it.
+
+    The game's own word for a group is an abbreviation with the shape of a filename -- _LSIDEACC_,
+    _B33FACC_, _TS5A_ -- which is no use in a list to choose from. names/<kind>.json carries a
+    plain name for each one; anything not in there is tidied the way a part id is.
+    """
+    return names.get(group_type.upper()) or humanize(group_type) or group_type
+
+
+def option_label(names, group_type, part_id):
+    """What one choice within a group is: its own name if it has one, else the group's and its
+    number. "_TS5A_7" in a group called Stock plate reads "Stock plate 7" rather than "Ts5A 7"."""
+    if names.get(part_id):
+        return names[part_id]
+    head = group_type.upper().rstrip("_")
+    up = part_id.upper()
+    if not head or not up.startswith(head + "_"):
+        return humanize(part_id)
+    rest, flag = up[len(head) + 1:], ""
+    if rest.endswith("XRARE"):
+        rest, flag = rest[:-5], " (rare)"
+    elif rest.endswith("XNEVER"):
+        rest, flag = rest[:-6], " (unused)"
+    base = group_label(names, group_type)
+    if rest.startswith(("NULL", "NONE", "EMPTY")):
+        return f"No {base[0].lower() + base[1:]}{flag}"
+    return f"{base} {rest.title()}{flag}".strip()
+
+
+#  The standard tool's description begins by choosing between the ordinary shape and three rare
+#  ones, and the game has a word for each of those three: Experimental is what it calls a
+#  "pristine" tool (BASESTATS_PRISTINE_L) and Alien is BASESTATS_ALIEN_L. The third is the tool
+#  you start the game with. Which of the four a seed grows is read straight off the generator,
+#  so it is the game's own choice rather than a guess from the shape.
+TOOL_VARIANTS = {"_MULTITOOL_STARTXRARE": "Starter", "_MULTITOOL_PRISTINEXRARE": "Experimental",
+                 "_MULTITOOL_ALIENXRARE": "Alien"}
+
+
+def tool_variant(kind, seed):
+    """"Experimental", "Alien", "Starter" or None for a standard tool, from its seed."""
+    if kind != "multitool" or not seed:
+        return None
+    try:
+        from nms_procgen.generator import generate
+        for _, pid in generate(int(str(seed), 0), kind):
+            if pid in TOOL_VARIANTS:
+                return TOOL_VARIANTS[pid]
+    except Exception:       # a tool with no readable seed is still a tool
+        return None
+    return None
+
+
+def tool_type_name(filename, seed=None):
+    """What kind of multi-tool a save's model file is, in the game's words where it has them."""
+    kind = ship_alias(filename)
+    if kind not in TOOL_LABELS:
+        return os.path.basename(filename or "").split(".")[0].title() or "Multi-tool"
+    label, variant = TOOL_LABELS[kind], tool_variant(kind, seed)
+    return f"{variant} {label}" if variant else label
 
 
 def ship_alias(filename):

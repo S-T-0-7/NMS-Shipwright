@@ -88,6 +88,27 @@ def _classes_for(name: str):
     return TOOL_CLASSES if TOOL_DIR.search(name) else MAT_CLASSES
 
 
+#  A staff with an empty slot is drawn by the game's own builder as an orange ghost of the piece
+#  you could put there, and those meshes live inside the "empty" option itself, so they came out
+#  as part of the staff. 172 staffs in 400 leave a slot empty, and the head's ghost alone is
+#  17,502 vertices -- bigger than the staff it was haunting. Nothing else in the game carries a
+#  hologram material: across all ten ship types and every scene they reference there is not one,
+#  so a hologram is a placeholder wherever it turns up.
+PLACEHOLDER_MAT = re.compile(r"HOLOGRAM")
+#  The mode icons under your thumb come as two complete sets -- one with the laser lit and the
+#  bolt dark, one the other way round -- and the game shows whichever mode the tool is in. Both
+#  were drawn, so every standard tool and every starter had two lit icons in the same two places
+#  arguing over which was in front. The laser set stays, because every multi-tool mines with the
+#  laser while the Boltcaster is a technology you have to install.
+MODE_UNLIT = re.compile(r"^BOLTON", re.I)
+
+
+def _hidden(typ, name, attrs) -> bool:
+    """A node the scene carries but the model is not wearing."""
+    return bool(MODE_UNLIT.match(name)
+                or (typ == "MESH" and PLACEHOLDER_MAT.search(attrs.get("MATERIAL", "").upper())))
+
+
 LOD_SUFFIX = re.compile(r"LOD(\d)$", re.I)
 DECAL_NAMES = re.compile(r"DECAL|SHADOW|MASKMAT|DEPTHMASK")  # skipped when judging by name only
 EFFECTS = re.compile(r"[\\/]SHIELDS[\\/]|ENERGYSHIELD|SHIELDSPHERE|SHIELDIMPACT|PLAYERSHIELD"
@@ -473,7 +494,7 @@ def _scene_meshes(root, pose=None):
 
     def walk(n, geometry, world, posed, depth):
         typ, name, t, attrs, children = n
-        if depth > 12:
+        if depth > 12 or _hidden(typ, name, attrs):
             return
         world = world @ _matrix(t)
         posed = posed @ _local(name, t, pose)
@@ -544,7 +565,7 @@ def ship_meshes(seed, ship, parts=None, fill=True, pose=None, joints=frozenset()
 
     def walk(n, geometry, world, posed, depth, rig):
         typ, name, t, attrs, children = n
-        if not keep(name) or depth > 12:
+        if not keep(name) or depth > 12 or _hidden(typ, name, attrs):
             return
         gun = typ == "JOINT" and name.upper() in GUN_JOINTS
         rig = rig or (typ == "JOINT" and not gun and name.upper() not in joints and _skinned(geometry))
@@ -604,7 +625,7 @@ def _picked_meshes(ship, chosen, pose=None, joints=frozenset(), collect=None):
 
     def walk(n, geometry, world, posed, depth, owner, ok, rig):
         typ, name, t, attrs, children = n
-        if depth > 12:
+        if depth > 12 or _hidden(typ, name, attrs):
             return
         gun = typ == "JOINT" and name.upper() in GUN_JOINTS
         rig = rig or (typ == "JOINT" and not gun and name.upper() not in joints and _skinned(geometry))

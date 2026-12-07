@@ -1518,9 +1518,9 @@ class AMultiToolIsPaintedNotPlated(unittest.TestCase):
 
     def test_no_ship_material_can_reach_the_multi_tool_rules(self):
         """The rules are scoped by folder, which is what keeps a well-tested ship untouched."""
-        from nms_procgen.generator import ROOTS
+        from nms_procgen.generator import ROOTS, TOOLS
         checked = 0
-        for ship in [k for k in ROOTS if k not in ("multitool", "staff")]:
+        for ship in [k for k in ROOTS if k not in TOOLS]:
             for mat in self.t.ship_materials("0xDEADBEEF", ship):
                 checked += 1
                 self.assertIsNone(self.m.TOOL_DIR.search(mat.replace("\\", "/").upper()),
@@ -1655,6 +1655,240 @@ class ThePlanetOffsetSurvivesTheInstructionGoingAway(unittest.TestCase):
         fleet = {s["seed"] for s in home["ships"] if s["kind"] == "freighter fleet"}
         for seed in (0x8A2B3C1429747B61, 0x9DC08E237B2FDC27, 0x19FD2CD1229AB321, 0x0EA74A66F7F5E5A3):
             self.assertIn(seed, fleet, "the freighter fleet is not the one it was")
+
+
+class EveryToolTheGameBuildsIsHere(unittest.TestCase):
+    """The page used to offer two multi-tools: the standard one and the staff. The game has
+    sixteen models, and the rest were as reachable as those two all along -- same kind of
+    description, same generator, same scene."""
+
+    def test_each_one_generates_and_draws(self):
+        from nms_procgen import generator, model3d
+        for kind in generator.TOOLS:
+            parts = generator.generate(0xDEADBEEF, kind)
+            self.assertTrue(parts, f"{kind} chose no parts")
+            model = model3d.ship_model(0xDEADBEEF, kind)
+            verts = sum(len(g[0]) for g in model["groups"].values())
+            self.assertGreater(verts, 2000, f"{kind} drew almost nothing")
+            lo, hi = model["bounds"]
+            size = max(hi[i] - lo[i] for i in range(3))
+            self.assertTrue(0.3 < size < 6, f"{kind} came out {size:.2f} across, which is no tool")
+
+    def test_the_model_each_one_writes_is_the_model_it_draws(self):
+        """A save holds a path; the page draws from the description beside it. If those two ever
+        come apart you get one tool in the preview and a different one in the game."""
+        from nms_procgen.generator import ROOTS, TOOLS
+        from nms_save.extras import TOOL_MODELS
+        self.assertEqual(sorted(TOOL_MODELS), sorted(TOOLS))
+        for kind in TOOLS:
+            want = "MODELS/" + ROOTS[kind][len("models/"):].upper().replace(".DESCRIPTOR.MBIN", ".SCENE.MBIN")
+            self.assertEqual(TOOL_MODELS[kind], want, kind)
+
+    def test_a_ship_slot_is_not_offered_a_multi_tool(self):
+        """The list of models a ship can be given used to include the multi-tool and the staff."""
+        from webapp.common import SHIP_MODELS
+        from nms_procgen.generator import TOOLS
+        for kind in TOOLS:
+            self.assertNotIn(kind, SHIP_MODELS)
+
+    def test_the_two_sentinel_files_really_are_one_shape(self):
+        """Why only one of them is offered: different file, same vertices, same textures."""
+        import hashlib
+        import numpy as np
+        from nms_procgen import model3d
+        fp = []
+        for kind in ("sentinel_tool", "sentinel_tool_b"):
+            groups = model3d.ship_model(0xDEADBEEF, kind)["groups"]
+            d = hashlib.sha1()
+            for key in sorted(groups):
+                d.update(str(key).encode())
+                d.update(np.ascontiguousarray(groups[key][0].round(5)).tobytes())
+            fp.append(d.hexdigest())
+        self.assertEqual(fp[0], fp[1])
+
+    def test_which_ones_have_anything_to_design(self):
+        """Offering a seed search for a tool with nothing to choose would search for nothing."""
+        from nms_procgen.generator import choices_in
+        self.assertGreater(choices_in("multitool"), 50)
+        self.assertGreater(choices_in("staff"), 0)
+        self.assertEqual(choices_in("gravity_gun"), 0)
+
+
+class NothingTheGameIsHidingGetsDrawn(unittest.TestCase):
+    """Two things in the tool scenes are not part of the tool: the ghost the game's own builder
+    shows where a staff piece is missing, and the mode icons for the mode the tool is not in."""
+
+    def test_an_empty_staff_slot_draws_nothing(self):
+        from nms_procgen import generator, model3d
+        empty = [s for s in range(60) if any("EMPTY" in p for _, p in generator.generate(s, "staff"))]
+        self.assertTrue(empty, "no staff seed in the first sixty leaves a slot empty")
+        for seed in empty[:6]:
+            for cls, tex in model3d.ship_model(seed, "staff")["groups"]:
+                self.assertNotIn("HOLOGRAM", tex.upper(), f"staff {seed} is wearing a ghost")
+
+    def test_the_ghost_was_the_biggest_thing_on_the_staff(self):
+        """Not a small blemish: the head's ghost alone outweighed the staff it hung over."""
+        from nms_procgen import model3d
+        holo = [m for m in model3d._parsed("MODELS/COMMON/WEAPONS/MULTITOOL/STAFFMULTITOOL.SCENE.MBIN")[1][4]]
+        self.assertTrue(holo)   # the scene still carries them; we simply do not draw them
+        verts = sum(len(g[0]) for g in model3d.ship_model(0x55907B79D95B675B, "staff")["groups"].values())
+        self.assertLess(verts, 12000, "a staff with two empty slots is drawing something large")
+
+    def test_only_one_firing_mode_is_lit(self):
+        """Both sets were drawn, so two lit icons fought over the same two patches of the body."""
+        from nms_procgen import model3d
+        seen = 0
+        for seed in (1, 2, 3, 0xDEADBEEF, 0xCAFEBABE, 0x55907B79D95B675B):
+            icons = {t.upper().split("/")[-1] for _, t in model3d.ship_model(seed, "multitool")["groups"]
+                     if "MODESELECT" in t.upper()}
+            seen += bool(icons)
+            self.assertFalse({"MODESELECT.BON.DDS", "MODESELECT.LON.DDS"} <= icons,
+                             f"{seed:#x}: both modes are lit at once")
+        self.assertTrue(seen, "no tool drew its mode icons at all")
+
+    def test_no_ship_can_be_touched_by_either_rule(self):
+        """Both rules are blind to ships, which is why they are safe to apply everywhere: no ship
+        scene, or anything one references, carries a hologram or a second firing mode."""
+        from nms_procgen import model3d
+        from nms_procgen.generator import ROOTS, TOOLS
+        checked = 0
+
+        def walk(node, seen, depth):
+            nonlocal checked
+            typ, name, _, attrs, kids = node
+            checked += 1
+            self.assertFalse(model3d.MODE_UNLIT.match(name), name)
+            self.assertIsNone(model3d.PLACEHOLDER_MAT.search(attrs.get("MATERIAL", "").upper()),
+                              attrs.get("MATERIAL"))
+            if typ == "REFERENCE" and attrs.get("SCENEGRAPH") and depth < 4:
+                path = model3d._scene_path(attrs["SCENEGRAPH"])
+                if path not in seen:
+                    seen.add(path)
+                    sub = model3d._parsed(path)
+                    if sub:
+                        walk(sub[1], seen, depth + 1)
+            for k in kids:
+                walk(k, seen, depth)
+
+        for ship in [k for k in ROOTS if k not in TOOLS]:
+            root = "MODELS/" + ROOTS[ship][len("models/"):].upper().replace(".DESCRIPTOR.MBIN", ".SCENE.MBIN")
+            scene = model3d._parsed(root)
+            if scene:
+                walk(scene[1], set(), 0)
+        self.assertGreater(checked, 2000, "hardly any ship nodes were looked at")
+
+
+class ToolPartsAreCalledWhatTheyAre(unittest.TestCase):
+    """The game's own word for a group of parts is an abbreviation with the shape of a filename:
+    _LSIDEACC_, _B33FACC_, _TS5A_. Those are what the builder used to show."""
+
+    NAMED = ("multitool", "staff", "atlantid", "sentinel_tool", "staff_npc", "fishing_rod")
+
+    def groups_of(self, kind):
+        from nms_procgen.generator import ROOTS
+        from nms_procgen.mbin import load_descriptor
+        out = []
+
+        def walk(gs):
+            for g in gs:
+                out.append(g)
+                for o in g["opts"]:
+                    for k in o["kids"]:
+                        walk(k)
+        walk(load_descriptor(ROOTS[kind]))
+        return out
+
+    def test_every_group_of_every_named_tool_has_a_plain_name(self):
+        from webapp.common import part_names
+        for kind in self.NAMED:
+            names = part_names(kind)
+            missing = sorted({g["type"] for g in self.groups_of(kind) if g["type"].upper() not in names})
+            self.assertEqual(missing, [], f"{kind} has groups with no name of their own")
+
+    def test_no_choice_reads_back_as_a_raw_id(self):
+        from webapp.common import option_label, part_names
+        for kind in self.NAMED:
+            names = part_names(kind)
+            for g in self.groups_of(kind):
+                for o in g["opts"]:
+                    label = option_label(names, g["type"], o["id"])
+                    self.assertNotIn("_", label, f"{kind}: {o['id']} still reads as an id")
+                    self.assertFalse(label.isupper(), f"{kind}: {o['id']} reads as shouting")
+
+    def test_the_names_say_which_side_of_the_tool_a_part_is_on(self):
+        """Measured, not guessed: everything the game calls L sits on +X, and the one group it
+        calls R sits at the mirror of it."""
+        import numpy as np
+        from nms_procgen import model3d
+        scene = model3d._parsed("MODELS/COMMON/WEAPONS/MULTITOOL/MULTITOOL.SCENE.MBIN")
+        geo, where = scene[0], {}
+
+        def walk(n, world):
+            typ, name, t, attrs, kids = n
+            world = world @ model3d._matrix(t)
+            if typ == "MESH" and attrs.get("HASH"):
+                where.setdefault(name.upper(), []).append((int(attrs["HASH"]), world.copy()))
+            for k in kids:
+                walk(k, world)
+        walk(scene[1], np.eye(4))
+        meshes = model3d._geometry([geo])
+
+        def side(node):
+            pts = [meshes[geo][h][0] @ w[:3, :3].T + w[:3, 3] for h, w in where[node]
+                   if meshes.get(geo, {}).get(h) is not None]
+            return float(np.concatenate(pts).mean(0)[0])
+        self.assertGreater(side("_LSIDEACC_6"), 0.02, "the L parts are not where the names say")
+        self.assertLess(side("_LS6R_1"), -0.02, "the R part is not on the other side")
+
+
+class AToolKnowsWhatKindItIs(unittest.TestCase):
+    """What a tool is called. The first eight names are the game's own, out of its language
+    files; the rest go by their model file because the game has no word for them."""
+
+    def test_the_game_still_calls_them_these_things(self):
+        try:
+            from nms_save import quests
+            words = quests.strings()
+        except Exception as e:
+            self.skipTest(f"language files not available: {e}")
+        for key, word in (("BASESTATS_PISTOL_L", "Pistol"), ("BASESTATS_RIFLE_L", "Rifle"),
+                          ("BASESTATS_PRISTINE_L", "Experimental"), ("BASESTATS_ALIEN_L", "Alien"),
+                          ("BASESTATS_ROYAL_L", "Exotic"), ("BASESTATS_ROBOGUN_L", "Sentinel"),
+                          ("BASESTATS_ATLASGUN_L", "Atlantid"), ("BASESTATS_STAFFGUN_L", "Voltaic Staff")):
+            self.assertEqual(words.get(key), word, f"the game has renamed {key}")
+
+    def test_a_model_file_is_named_the_way_the_game_names_it(self):
+        from nms_save.extras import TOOL_MODELS
+        from webapp.common import TOOL_LABELS, tool_type_name
+        for kind, filename in TOOL_MODELS.items():
+            if kind == "multitool":
+                continue            # its name depends on the seed as well; below
+            self.assertEqual(tool_type_name(filename), TOOL_LABELS[kind], kind)
+
+    def test_the_rare_three_are_named_from_the_seed(self):
+        """A standard tool's description picks the ordinary shape or one of three rare ones, and
+        which it picked is read off the generator rather than guessed from the shape."""
+        from webapp.common import tool_type_name
+        from nms_save.extras import TOOL_MODELS
+        f = TOOL_MODELS["multitool"]
+        self.assertEqual(tool_type_name(f, "0x11"), "Starter Multi-Tool")
+        self.assertEqual(tool_type_name(f, "0x66"), "Experimental Multi-Tool")
+        self.assertEqual(tool_type_name(f, "0x33"), "Alien Multi-Tool")
+        self.assertEqual(tool_type_name(f, "0xDEADBEEF"), "Multi-Tool")
+
+    def test_a_tool_with_no_model_at_all_still_gets_a_word(self):
+        from webapp.common import tool_type_name
+        self.assertTrue(tool_type_name(""))
+        self.assertTrue(tool_type_name("MODELS/SOMETHING/NEW.SCENE.MBIN"))
+
+
+class ACachedModelDoesNotOutliveTheCodeThatMadeIt(unittest.TestCase):
+    def test_the_tag_moves_with_the_app_as_well_as_the_game(self):
+        """A release that changes what gets drawn has to reach browsers holding yesterday's copy;
+        pinning the tag to the game build alone left them waiting for the next game patch."""
+        from webapp.routes.designer import _build_tag
+        from webapp.version import VERSION
+        self.assertIn(VERSION, _build_tag())
 
 
 if __name__ == "__main__":

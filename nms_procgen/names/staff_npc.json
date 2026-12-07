@@ -1,0 +1,130 @@
+[
+ {
+  "id": "_BARREL_",
+  "name": "Barrel"
+ },
+ {
+  "id": "_BARREL_2",
+  "name": "Barrel"
+ },
+ {
+  "id": "_CRYSTAL_",
+  "name": "Head piece"
+ },
+ {
+  "id": "_G1ACC_",
+  "name": "Grip wrap"
+ },
+ {
+  "id": "_G1ACC_NULL",
+  "name": "Not used on a staff"
+ },
+ {
+  "id": "_MULTITOOL_",
+  "name": "Type"
+ },
+ {
+  "id": "_MULTITOOL_NORMAL",
+  "name": "Standard"
+ },
+ {
+  "id": "_ROBOT_",
+  "name": "Head piece"
+ },
+ {
+  "id": "_STAFFCORE_",
+  "name": "Core"
+ },
+ {
+  "id": "_STAFFCORE_1",
+  "name": "Core: robot parts"
+ },
+ {
+  "id": "_STAFFCORE_2",
+  "name": "Core: screens"
+ },
+ {
+  "id": "_STAFFCORE_3",
+  "name": "Core: decals"
+ },
+ {
+  "id": "_STAFFCORE_5",
+  "name": "Core: scrap"
+ },
+ {
+  "id": "_STAFFCORE_6",
+  "name": "Core: crystal"
+ },
+ {
+  "id": "_STAFFCORE_7",
+  "name": "Core: tech"
+ },
+ {
+  "id": "_STAFFHEAD_",
+  "name": "Head"
+ },
+ {
+  "id": "_STAFFHEAD_1",
+  "name": "Head: cog ring"
+ },
+ {
+  "id": "_STAFFHEAD_2",
+  "name": "Head: canister"
+ },
+ {
+  "id": "_STAFFHEAD_3",
+  "name": "Head: open ring"
+ },
+ {
+  "id": "_STAFFHEAD_5",
+  "name": "Head: scrap hands"
+ },
+ {
+  "id": "_STAFFHEAD_5A",
+  "name": "Head: scrap robot head"
+ },
+ {
+  "id": "_STAFFHEAD_6",
+  "name": "Head: crystal"
+ },
+ {
+  "id": "_STAFFHEAD_7",
+  "name": "Head: white cross"
+ },
+ {
+  "id": "_STAFFPOLE_",
+  "name": "Backbone"
+ },
+ {
+  "id": "_STAFFPOLE_1",
+  "name": "Backbone: strapped"
+ },
+ {
+  "id": "_STAFFPOLE_2",
+  "name": "Backbone: plated"
+ },
+ {
+  "id": "_STAFFPOLE_3",
+  "name": "Backbone: robot parts"
+ },
+ {
+  "id": "_STAFFPOLE_5",
+  "name": "Backbone: scrap"
+ },
+ {
+  "id": "_STAFFPOLE_6",
+  "name": "Backbone: crystal"
+ },
+ {
+  "id": "_STAFFPOLE_7",
+  "name": "Backbone: tech"
+ },
+ {
+  "id": "_TS6A_",
+  "name": "Stock detail"
+ },
+ {
+  "id": "_TS6A_NULL",
+  "name": "Not used on a staff"
+ }
+]

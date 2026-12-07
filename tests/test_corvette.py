@@ -530,5 +530,30 @@ class ModuleScenes(unittest.TestCase):
         self.assertFalse(hab["rotatable"], "the menu refuses to turn a hab")
         self.assertTrue(hab["placement"].endswith(".SCENE.MBIN"))
 
+    def test_the_multi_tool_drawing_rules_leave_every_module_alone(self):
+        """Two kinds of node are skipped everywhere now -- the ghost a staff's empty slot holds
+        and the mode a tool is not in. Neither exists anywhere in a corvette, which is why the
+        rules can be applied to every scene rather than only to tools."""
+        from nms_procgen import model3d
+        seen, hidden, nodes = set(), [], 0
+        for part in self.cp.catalogue():
+            for path in self.cp.scenes_for(part):
+                if path in seen:
+                    continue
+                seen.add(path)
+                scene = model3d._parsed(path)
+                if not scene:
+                    continue
+                stack = [scene[1]]
+                while stack:
+                    typ, name, _, attrs, kids = stack.pop()
+                    nodes += 1
+                    if model3d._hidden(typ, name, attrs):
+                        hidden.append((path, name))
+                    stack.extend(kids)
+        self.assertGreater(len(seen), 100, "hardly any module scenes were read")
+        self.assertGreater(nodes, 2000, "hardly any module nodes were read")
+        self.assertEqual(hidden, [])
+
 if __name__ == "__main__":
     unittest.main()

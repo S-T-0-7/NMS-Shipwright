@@ -356,7 +356,10 @@ function renderGroups(groups, box, changed) {
   changed = changed || (() => { preview(); updateOdds(); });
   for (const g of groups) {
     const row = document.createElement('div'); row.className = 'grp';
-    const label = document.createElement('label'); label.textContent = g.type.replace(/^_+|_+$/g, '').replace(/_/g, ' '); label.title = g.type;
+    const label = document.createElement('label');
+    /* The game's own word for a group is an abbreviation (_LSIDEACC_, _TS5A_); where we have a
+       plain name for it that is what the row says, with the raw one still on hover. */
+    label.textContent = g.label || g.type.replace(/^_+|_+$/g, '').replace(/_/g, ' '); label.title = g.type;
     const sel = document.createElement('select');
     sel.innerHTML = '<option value="">Any</option>' + g.options.map((o, i) => `<option value="${i}">${esc(o.name ? `${o.name}  (${o.id})` : o.id)}</option>`).join('');
     sel.dataset.ids = JSON.stringify(g.options.map(o => o.id));
