@@ -361,6 +361,15 @@ _POOL_LOCK = threading.Lock()
 def _pool(workers):
     with _POOL_LOCK:  # the warm-up thread and a scan may ask at the same time
         if _POOL.get("n") != workers:
+            #  Every worker starts by reading the game's code, and if that cannot be read -- a
+            #  game update this has not been taught, a half-copied install -- each one dies in
+            #  its initializer and the pool starts another, over and over. In the packaged app
+            #  those are separate processes with no console to print to, so a player opening
+            #  the page got a stream of Windows crash boxes instead of a message. Asking here
+            #  first costs nothing (the answer is cached) and fails in the one place that can
+            #  report it.
+            from . import exeaddr
+            exeaddr.resolve()
             if _POOL.get("pool"):
                 _POOL["pool"].terminate()
             import multiprocessing as mp

@@ -117,12 +117,27 @@ def run_find(job, center, radius, ship, want, limit, closest, look):
         job["status"], job["error"] = "error", str(e)
 
 
+def _warm(start):
+    """Run a warm-up and keep whatever it hits off the screen.
+
+    Nobody is waiting on a warm-up: it only saves the first search a few seconds. These were the
+    only two threads in the app with no handler on them, so when the game moved on and the
+    address reader could not follow, opening this page threw into a bare thread -- which the
+    packaged app has no console for and shows as a crash box. The same work is done again when
+    the user actually presses Search, and that path says what went wrong in the page.
+    """
+    try:
+        start()
+    except Exception:
+        pass
+
+
 @bp.route("/api/find/warm", methods=["POST"])
 def api_find_warm():
     """Start the scan and seed-search workers while the user is still designing. Both take a
     few seconds to load, and whichever they press first would otherwise wait for them."""
-    threading.Thread(target=systemgen.warm_up, daemon=True).start()
-    threading.Thread(target=fastsearch.warm_up, daemon=True).start()
+    threading.Thread(target=_warm, args=(systemgen.warm_up,), daemon=True).start()
+    threading.Thread(target=_warm, args=(fastsearch.warm_up,), daemon=True).start()
     return jsonify({"ok": True})
 
 
