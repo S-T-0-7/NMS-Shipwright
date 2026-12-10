@@ -1999,5 +1999,45 @@ class NotEverySeedColoursTheToolItGrew(unittest.TestCase):
             self.assertTrue(head(kind)["colours"].get("paint"), kind)
 
 
+class AGameItCannotReadStaysOutOfTheWindow(unittest.TestCase):
+    """Reported by a player on 1.9.1 whose game had been updated past it: a notice about pg_off
+    at startup, no ships in the list, and opening Design & Find threw crash boxes. The reading
+    of the game's code is fixed on this branch, but what turned that into crash boxes was not:
+    a warm-up with nothing watching it, and a worker pool that would start anyway and let each
+    worker die on its own."""
+
+    def test_no_workers_are_started_when_the_game_code_cannot_be_read(self):
+        import multiprocessing
+        from unittest import mock
+        from nms_procgen import exeaddr, systemgen
+        started = []
+        with mock.patch.object(exeaddr, "resolve", side_effect=exeaddr.AddressError("pretend")),              mock.patch.object(multiprocessing, "get_context", side_effect=lambda *a: started.append(a)):
+            with self.assertRaises(exeaddr.AddressError):
+                systemgen.warm_up(1)
+        self.assertEqual(started, [], "a worker pool was started for a game that cannot be read")
+
+    def test_the_warm_up_never_throws_out_of_its_thread(self):
+        """The two threads this endpoint starts were the only ones in the app with no handler."""
+        import threading
+        import time
+        from unittest import mock
+        import webapp.app
+        from webapp.routes import find
+        loose = []
+        before = threading.excepthook
+        threading.excepthook = lambda args: loose.append(args.exc_type)
+        try:
+            with mock.patch.object(find.systemgen, "warm_up", side_effect=RuntimeError("pretend")),                  mock.patch.object(find.fastsearch, "warm_up", side_effect=RuntimeError("pretend")):
+                r = webapp.app.app.test_client().post("/api/find/warm", json={})
+                self.assertEqual(r.status_code, 200)
+                for _ in range(50):          # the threads are daemons; give them their moment
+                    if not any(t.name.startswith("Thread") and t.is_alive() for t in threading.enumerate()):
+                        break
+                    time.sleep(0.02)
+        finally:
+            threading.excepthook = before
+        self.assertEqual(loose, [], "a warm-up threw out of its thread")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
