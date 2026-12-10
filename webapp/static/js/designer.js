@@ -367,7 +367,15 @@ function renderGroups(groups, box, changed) {
     for (const o of g.options) S.optLabel[o.id] = o.name || o.id;
     const kids = document.createElement('div'); kids.className = 'kids';
     sel.onchange = () => { kids.innerHTML = ''; const o = g.options[sel.value]; if (o && o.children.length) renderGroups(o.children, kids, changed); changed(); };
+    /* A group with one option is not a choice: every ship or tool of this kind gets that part,
+       so the row could only ever say the same thing back. It is chosen and hidden instead,
+       which keeps the part in the preview and in what the search asks for, and brings out
+       whatever hangs off it -- that is often where the real choices are. Those come up a level
+       rather than staying indented under a row nobody can see. */
+    const forced = g.options.length === 1;
+    if (forced) { row.hidden = true; sel.value = '0'; }
     row.append(label, sel); box.append(row, kids);
+    if (forced && g.options[0].children.length) renderGroups(g.options[0].children, box, changed);
   }
 }
 const wantedIn = root => $$(root + ' select').filter(s => s.value !== '').map(s => JSON.parse(s.dataset.ids)[+s.value]);

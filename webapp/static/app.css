@@ -61,7 +61,7 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px
 .swatches i:hover{border-color:#fff;color:var(--text)}.swatches i.on{border-color:#fff;color:var(--text)}
 .swatches i b{width:18px;height:18px;border-radius:4px;border:1px solid #0008;flex:none}
 .chip i{width:14px;height:14px;border-radius:3px;border:1px solid #fff5;display:inline-block;vertical-align:-2px;margin-right:6px}
-.tree .grp{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px;align-items:center;margin:4px 0}.tree label{color:var(--muted);font-size:12px;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.tree .grp{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;align-items:center;margin:4px 0}.tree label{color:var(--muted);font-size:12px;text-align:left;overflow:hidden;text-overflow:ellipsis}
 .tree .kids:not(:empty){margin-left:24px;border-left:1px dashed var(--line);padding-left:10px}.tree select{width:100%}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
 .results{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.res{padding:8px}.res img{width:100%;height:140px;object-fit:contain;background:#0a0c10;border-radius:6px}
