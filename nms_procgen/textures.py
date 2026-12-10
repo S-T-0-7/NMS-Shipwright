@@ -418,6 +418,27 @@ def palettes_for(ship):
     return frozenset(out)
 
 
+@functools.lru_cache(maxsize=None)
+def paint_alts_for(ship):
+    """Which slots of the Paint palette this model is actually drawn in, by name.
+
+    A ship is given five paint slots and spends them on its own things; a standard multi-tool
+    spends Primary and Alternative1 on its base plate and Unique on its body. Asking the model
+    which it uses is what keeps a colour picker from offering a slot that paints nothing.
+    """
+    out = set()
+    for material in {m for seed in (0, 1, 0x11, 0x33, 0x66, 0xDEADBEEF)
+                     for m in ship_materials(seed, ship)}:
+        for path in material_lists(material):
+            for layer in texture_list(path) or []:
+                for opt in layer["options"]:
+                    #  6 is "match the ground" and 7 is "no colour": neither is a slot anyone
+                    #  can choose, so neither belongs in a picker.
+                    if opt["palette"] == PAINT and 0 <= opt["alt"] < 6:
+                        out.add(ALT_NAMES[opt["alt"]])
+    return frozenset(out)
+
+
 def seed_paints(ship) -> bool:
     """Does a seed colour this model, or is it the same whatever seed built it?"""
     if ship in UNPAINTED_IN_GAME:
@@ -548,7 +569,11 @@ def hull_takes_paint(seed, ship):
 
 PRIMARY_LIST = "TEXTURES/COMMON/SPACECRAFT/FIGHTERS/SHARED/PRIMARY.TEXTURE.MBIN"
 PRIMARY_MATERIAL = "MODELS/COMMON/SPACECRAFT/FIGHTERS/WINGS/WINGS_G/WINGSG/PRIMARY.MATERIAL.MBIN"
-LOOK_KEYS = ("primary", "secondary", "undercoat", "mode")
+#  "body" is the fourth colour of the Paint palette. A ship spends it on decals, which is why it
+#  was not worth searching for; a multi-tool is drawn in it -- its trim material, which carries
+#  97% of the tool, reads Paint/Unique, and alt Unique and alt Alternative4 both come out as the
+#  palette's fourth colour (see colour()). So on a tool this is the colour of the whole thing.
+LOOK_KEYS = ("primary", "secondary", "body", "undercoat", "mode")
 
 
 @functools.lru_cache(maxsize=1)
@@ -587,7 +612,8 @@ def look_keys(seed):
         r = np.float32(np.float32(np.float64(_step(st)) * INV) * cum[-1])
         k = int(np.searchsorted(cum, r, side="right"))
         mode = names[k] if k < len(names) else None
-    return {"primary": paint[1][0], "secondary": paint[1][1], "undercoat": under[1][0], "mode": mode}
+    return {"primary": paint[1][0], "secondary": paint[1][1], "body": paint[1][3],
+            "undercoat": under[1][0], "mode": mode}
 
 
 def _np_steps(s0, s1, n):
@@ -599,7 +625,14 @@ def _np_steps(s0, s1, n):
 
 
 def look_mask(s0, s1, want):
-    """Vectorised pre-filter for look_keys; want = {key: collection of allowed values}."""
+    """Vectorised pre-filter for look_keys; want = {key: collection of allowed values}.
+
+    "body" is not pre-filtered. It is the palette's fourth colour, and each colour after the
+    first may be re-rolled when it repeats an earlier one, which the exact draw handles by
+    looping and this does not -- the secondary row already has to allow for one such re-roll.
+    Leaving it out costs speed, not correctness: look_matches checks every key exactly on the
+    seeds that get through.
+    """
     ok = np.ones(len(s0), bool)
     sh = np.uint64(29)
     with np.errstate(over="ignore"):

@@ -2039,5 +2039,60 @@ class AGameItCannotReadStaysOutOfTheWindow(unittest.TestCase):
         self.assertEqual(loose, [], "a warm-up threw out of its thread")
 
 
+class AToolIsColouredByItsSeed(unittest.TestCase):
+    """The game has no way to repaint a multi-tool -- its customisation table has a palette for
+    the player, the ships, the vehicles, the freighter, the pet and the skiff, and no entry for
+    a tool at all. So asking for a colour means looking for a seed that has it, and what the
+    search needs is the colour the tool is actually drawn in."""
+
+    def test_the_body_colour_is_the_fourth_of_the_paint_palette(self):
+        """A tool's trim material reads Paint/Unique, and Unique resolves to the palette's
+        fourth colour. On a ship that colour goes on decals, which is why nothing searched for
+        it before; on a tool it is almost the whole thing."""
+        from nms_procgen import textures
+        for seed in ("0xDEADBEEF", "0x1", "0xCAFEBABE"):
+            body = next(t["rgb"] for t in textures.ship_look(seed, "multitool")["textures"]
+                        if t["alt"] == "Unique" and t["rgb"])
+            index = textures.look_keys(seed)["body"]
+            swatch = [round(float(c), 4) for c in textures.palettes()[textures.PAINT][0][index][:3]]
+            self.assertEqual(swatch, body, f"{seed}: the body index does not name the body colour")
+
+    def test_a_search_for_a_body_colour_returns_tools_wearing_it(self):
+        from nms_procgen import textures
+        from nms_procgen.fastsearch import fast_search
+        want = 39
+        found = [seed for seed, _ in fast_search("multitool", (), (), 3, time_limit=60,
+                                                 look={"body": {want}})]
+        self.assertEqual(len(found), 3, "no seeds came back for a colour one seed in 64 has")
+        swatch = [round(float(c), 4) for c in textures.palettes()[textures.PAINT][0][want][:3]]
+        for seed in found:
+            body = next(t["rgb"] for t in textures.ship_look(seed, "multitool")["textures"]
+                        if t["alt"] == "Unique" and t["rgb"])
+            self.assertEqual(body, swatch, f"{seed:#x} does not wear the colour that was asked for")
+
+    def test_only_the_slots_a_tool_is_drawn_in_are_offered(self):
+        """A staff has no body colour of its own: its pole and core read the Autophage palettes,
+        and only its head and trinkets take paint. Offering it a body row would paint nothing."""
+        from nms_procgen import textures
+        self.assertIn("Unique", textures.paint_alts_for("multitool"))
+        self.assertNotIn("Unique", textures.paint_alts_for("staff"))
+        for alt in textures.paint_alts_for("multitool"):
+            self.assertIn(alt, textures.ALT_NAMES[:6], "a slot nobody can pick was offered")
+
+    def test_the_page_is_told_which_rows_to_show(self):
+        import webapp.app
+        rows = {t["ship"]: t["colours"] for t in
+                webapp.app.app.test_client().get("/api/multitool/types").get_json()}
+        self.assertEqual(rows["multitool"], ["body", "primary", "secondary"])
+        self.assertEqual(rows["staff"], ["primary", "secondary"])
+        self.assertEqual(rows["atlantid"], [], "a tool the seed cannot colour was offered colours")
+
+    def test_a_colour_the_palette_does_not_have_is_refused(self):
+        from webapp.common import parse_look
+        self.assertEqual(parse_look({"body": [39]}), {"body": {39}})
+        with self.assertRaises(ValueError):
+            parse_look({"body": [64]})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -172,13 +172,18 @@ async function fbPoll() {
   $('#fbStatus').textContent = `${j.status}: tested ${Number(j.tested).toLocaleString()} seeds in `
     + `${Number(j.seconds).toFixed(0)}s, found ${j.results.length}${j.error ? ' -- ' + j.error : ''}`;
   const box = $('#fbResults');
-  if (box.children.length !== j.results.length) {
-    box.innerHTML = j.results.map(res => `<div class="card res">
-      <img class="thumb" data-thumb="${esc(job.ship)}" data-seed="${esc(res.seed)}" alt="">
+  /* Cards are added as results arrive, never rebuilt. A rebuild throws away the <img> a
+     picture is halfway through being drawn into, and the picture then lands on a card that is
+     no longer on the page -- five results, five blank squares. */
+  for (let i = box.children.length; i < j.results.length; i++) {
+    const res = j.results[i], d = document.createElement('div');
+    d.className = 'card res';
+    d.innerHTML = `<img class="thumb" alt="">
       <div class="row" style="margin-top:6px;justify-content:space-between"><code>${esc(res.seed)}</code>
-        <button class="btn" data-fbseed="${esc(res.seed)}">Make this my freighter</button></div></div>`).join('');
-    $$('#fbResults [data-fbseed]').forEach(b => b.onclick = () => fbUse(b.dataset.fbseed));
-    paintThumbs(box);
+        <button class="btn">Make this my freighter</button></div>`;
+    d.querySelector('button').onclick = () => fbUse(res.seed);
+    thumbInto(d.querySelector('img'), job.ship, res.seed);
+    box.append(d);
   }
   if (j.status === 'running') return void setTimeout(() => guard(fbPoll), 900);
   $('#fbFind').disabled = false; $('#fbStop').disabled = true;

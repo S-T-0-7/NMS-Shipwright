@@ -233,6 +233,11 @@ def api_freighter_types():
     return jsonify([{"ship": k, "label": SHIP_LABELS.get(k, k)} for k in FREIGHTERS])
 
 
+#  The colour rows a tool can be searched for, and the paint slot each one is. "body" is the
+#  palette's fourth colour, which is what a tool's trim material is drawn in.
+TOOL_COLOUR_ROWS = (("body", "Unique"), ("primary", "Primary"), ("secondary", "Alternative1"))
+
+
 @bp.route("/api/multitool/types")
 def api_multitool_types():
     """Every multi-tool the game builds: what it is called, the model it is, and whether there
@@ -242,9 +247,15 @@ def api_multitool_types():
     out = []
     for k in TOOL_CHOICES:
         n = choices_in(k)
+        #  Which colour rows to offer: the slots of the paint palette this one is really drawn
+        #  in. A standard tool's body is Unique and its base plate Primary and Alternative1; a
+        #  staff has no Unique at all, so offering it would be offering a colour that paints
+        #  nothing.
+        alts = textures.paint_alts_for(k) if textures.seed_paints(k) else frozenset()
         out.append({"ship": k, "label": SHIP_LABELS.get(k, k), "model": extras.TOOL_MODELS[k],
                     "designable": bool(n), "choices": n, "game_name": k in TOOL_NAMED_BY_GAME,
-                    "painted": textures.seed_paints(k)})
+                    "painted": textures.seed_paints(k),
+                    "colours": [r for r, alt in TOOL_COLOUR_ROWS if alt in alts]})
     return jsonify(out)
 
 @functools.lru_cache(maxsize=None)

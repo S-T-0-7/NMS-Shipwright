@@ -118,7 +118,42 @@ async function loadCompanions() {
    so the part tree, the preview and the seed hunt are the same machinery. Nothing here can
    invent a tool the game could not: the parts offered are the game's own, and the result is
    always a real seed that grows them rather than a shape written straight into the save. */
-const MB = {job: null, timer: null, seed: null};
+const MB = {job: null, timer: null, seed: null, look: {}};
+
+/* ---- the colours a seed gives a tool -------------------------------------------------------
+   A tool is coloured by its seed, not by any paint the game lets you put on it, so asking for a
+   colour means hunting for a seed that has it -- the same thing the ship Designer does. Which
+   rows are offered comes from the tool itself: a standard tool is drawn in the palette's fourth
+   colour (its body) with two more on the base plate, and a staff has no body colour of its own. */
+const MB_ROWS = {body: 'Body', primary: 'Primary', secondary: 'Second'};
+
+async function mbLook() {
+  const box = $('#mbLook'), rows = mbType().colours || [];
+  if (!rows.length) { box.hidden = true; MB.look = {}; return; }
+  S.lookOpts = S.lookOpts || await api('/api/look/options');
+  box.hidden = false;
+  const o = S.lookOpts;
+  const chips = k => (MB.look[k] || []).length
+    ? MB.look[k].map(i => `<span class="sw" title="colour ${i}" style="background:${o.paint[i]}"></span>`).join('')
+    : '<span class="muted">Any</span>';
+  box.innerHTML = '<b>Colours</b> <span class="muted">(the seed gives these; click to allow one, again to drop it)</span>'
+    + rows.map(k => `<div class="lookrow"><label class="muted">${MB_ROWS[k] || k}</label><div>
+      <div class="lookpick">${chips(k)}<button class="btn" data-mbopen="${k}" style="padding:3px 9px">${MB.lookOpen === k ? 'Done' : 'Choose'}</button>
+        ${(MB.look[k] || []).length ? `<button class="btn" data-mbclear="${k}" style="padding:3px 9px">Any</button>` : ''}</div>
+      ${MB.lookOpen === k ? `<div class="lookgrid">${o.paint.map((c, i) => `<i data-mbk="${k}" data-mbi="${i}" class="${(MB.look[k] || []).includes(i) ? 'on' : ''}" title="colour ${i}" style="background:${c}"></i>`).join('')}</div>` : ''}
+    </div></div>`).join('');
+  $$('#mbLook [data-mbopen]').forEach(b => b.onclick = () => {
+    MB.lookOpen = MB.lookOpen === b.dataset.mbopen ? null : b.dataset.mbopen; guard(mbLook);
+  });
+  $$('#mbLook [data-mbclear]').forEach(b => b.onclick = () => { MB.look[b.dataset.mbclear] = []; guard(mbLook); });
+  $$('#mbLook .lookgrid i').forEach(el => el.onclick = () => {
+    const list = MB.look[el.dataset.mbk] = MB.look[el.dataset.mbk] || [], i = +el.dataset.mbi, at = list.indexOf(i);
+    if (at >= 0) list.splice(at, 1); else list.push(i);
+    guard(mbLook);
+  });
+}
+
+const mbLookSet = () => Object.values(MB.look).some(v => v && v.length);
 
 async function loadToolBuilder() {
   const sel = $('#mbTarget');
@@ -143,6 +178,8 @@ const mbType = () => (MB.types || []).find(t => t.ship === mbKind()) || {};
 async function mbTree() {
   const box = $('#mbTree'), t = mbType();
   MB.seed = null; $('#mbUse').hidden = true; $('#mbWhat').hidden = true;
+  MB.look = {}; MB.lookOpen = null;
+  await mbLook();
   $('#mbFind').hidden = $('#mbStop').hidden = !t.designable;
   if (!t.designable) {
     box.innerHTML = `<p class="muted" style="margin:0">One fixed shape: nothing to pick${t.painted
@@ -211,8 +248,10 @@ function mbShowSeed(seed) {
 
 async function mbFind() {
   const want = wantedIn('#mbTree');
-  if (!want.length) throw new Error('Pick at least one part first.');
-  const r = await post('/api/design/search', {ship: mbKind(), want, n: 5, seconds: 600});
+  if (!want.length && !mbLookSet()) throw new Error('Pick at least one part or colour first.');
+  const look = {};
+  for (const [k, v] of Object.entries(MB.look)) if (v && v.length) look[k] = v;
+  const r = await post('/api/design/search', {ship: mbKind(), want, n: 5, seconds: 600, look});
   MB.job = {id: r.job, ship: mbKind()};
   $('#mbResults').innerHTML = '';
   $('#mbFind').disabled = true; $('#mbStop').disabled = false;
@@ -224,13 +263,18 @@ async function mbPoll() {
   $('#mbStatus').textContent = `${j.status}: tested ${Number(j.tested).toLocaleString()} seeds in `
     + `${Number(j.seconds).toFixed(0)}s, found ${j.results.length}${j.error ? ' -- ' + j.error : ''}`;
   const box = $('#mbResults');
-  if (box.children.length !== j.results.length) {
-    box.innerHTML = j.results.map(res => `<div class="card res">
-      <img class="thumb" data-thumb="${esc(MB.job.ship)}" data-seed="${esc(res.seed)}" alt="">
+  /* Cards are added as results arrive, never rebuilt. A rebuild throws away the <img> a
+     picture is halfway through being drawn into, and the picture then lands on a card that is
+     no longer on the page -- five results, five blank squares. */
+  for (let i = box.children.length; i < j.results.length; i++) {
+    const res = j.results[i], d = document.createElement('div');
+    d.className = 'card res';
+    d.innerHTML = `<img class="thumb" alt="">
       <div class="row" style="margin-top:6px;justify-content:space-between"><code>${esc(res.seed)}</code>
-        <button class="btn" data-mbseed="${esc(res.seed)}">Use this one</button></div></div>`).join('');
-    $$('#mbResults [data-mbseed]').forEach(b => b.onclick = () => guard(() => mbUse(b.dataset.mbseed)));
-    paintThumbs(box);
+        <button class="btn">Use this one</button></div>`;
+    d.querySelector('button').onclick = () => guard(() => mbUse(res.seed));
+    thumbInto(d.querySelector('img'), MB.job.ship, res.seed);
+    box.append(d);
   }
   if (j.status === 'running') return void setTimeout(() => guard(mbPoll), 900);
   $('#mbFind').disabled = false; $('#mbStop').disabled = true;
