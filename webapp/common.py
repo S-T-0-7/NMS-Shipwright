@@ -316,7 +316,7 @@ NO_SEED_LOOK = set()  # every scannable type's colour comes from its seed (senti
 
 def parse_look(raw):
     look = {}
-    for k in ("primary", "secondary", "undercoat"):
+    for k in ("primary", "secondary", "body", "undercoat"):
         v = [int(x) for x in (raw or {}).get(k) or []]
         if any(not 0 <= x < 64 for x in v):
             raise ValueError(f"{k} colour index must be 0-63")
