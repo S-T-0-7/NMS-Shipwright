@@ -227,12 +227,21 @@ function mbPreview() {
       box.innerHTML = '<span class="muted">Nothing chosen yet. Pick a part and it appears here.</span>';
       return;
     }
-    show3d('mbPreview', modelUrl(mbKind(), 'parts=' + encodeURIComponent(parts.join(','))), null, head => {
-      if (head.groups.length) return;
+    const url = modelUrl(mbKind(), 'parts=' + encodeURIComponent(parts.join(',')));
+    const nothing = head => {
+      if (head && head.groups.length) return;
       VIEWERS.mbPreview?.destroy(); delete VIEWERS.mbPreview;
       box.classList.remove('v3d');
       box.innerHTML = '<span class="muted">These parts draw nothing on their own. Pick a few more rows.</span>';
-    });
+    };
+    /* Load into the viewer that is already there rather than mounting a new one. A new one
+       starts at its own angle, so the thing being built jumped back to three-quarters view
+       every time a part was picked, however the user had turned it. */
+    if (VIEWERS.mbPreview && box.classList.contains('v3d')) {
+      VIEWERS.mbPreview.load(url).then(nothing).catch(e => toast(e.message, true));
+    } else {
+      show3d('mbPreview', url, null, nothing);
+    }
   }, 250);
 }
 

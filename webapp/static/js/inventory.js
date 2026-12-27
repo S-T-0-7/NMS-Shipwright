@@ -1,5 +1,12 @@
 /* The inventory grid and its slots. */
 const INV = {list: [], cur: null, data: null, sel: null};
+
+/* The game's own picture for an item. Every item in the tables names one, so a slot shows what
+   the inventory screen shows rather than a name on its own; anything the game has no texture
+   for simply loses the image and keeps its text. */
+const itemIcon = (id, size = 64, cls = 'ico') => id
+  ? `<img class="${cls}" src="/api/icon/${encodeURIComponent(String(id).replace(/^\^/, '').split('#')[0])}.png?size=${size}"
+      alt="" loading="lazy" onerror="this.remove()">` : '';
 async function loadInventories() {
   if (!S.path) return;
   INV.list = await api('/api/inventories?path=' + encodeURIComponent(S.path));
@@ -35,7 +42,7 @@ function drawGrid() {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const k = x + ',' + y, s = at[k], ok = valid.has(k);
     html += `<div class="cell ${ok ? '' : 'locked'} ${s ? s.type : ''} ${s && s.damaged ? 'dmg' : ''} ${INV.sel === k ? 'sel' : ''}" data-k="${k}" title="${s ? esc(s.name + ' (' + s.id + ')') : ''}">
-      ${s ? `<b>${esc(s.name)}</b><small>${s.type === 'Technology' ? (s.max > 1 ? Math.round(100 * s.amount / s.max) + '%' : '') : s.amount + '/' + s.max}</small>` : ''}</div>`;
+      ${s ? `${itemIcon(s.id)}<b>${esc(s.name)}</b><small>${s.type === 'Technology' ? (s.max > 1 ? Math.round(100 * s.amount / s.max) + '%' : '') : s.amount + '/' + s.max}</small>` : ''}</div>`;
   }
   $('#iGrid').innerHTML = html;
   $$('#iGrid .cell').forEach(c => c.onclick = () => { INV.sel = c.dataset.k; drawGrid(); slotEditor(at[c.dataset.k]); });
@@ -52,7 +59,7 @@ function slotEditor(s) {
   $('#iSlot').innerHTML = `
     ${locked ? `<div class="row"><b>This slot is not part of the inventory</b>
       <button class="btn primary" id="sUnlock">${ic('plus')}Add this slot</button></div>` : ''}
-    ${s ? `<div class="row"><b>${esc(s.name)}</b><span class="muted mono">${esc(s.id)}</span><span class="badge">${esc(s.type)}</span>${s.damaged ? '<span class="badge hot">DAMAGED</span>' : ''}</div>
+    ${s ? `<div class="row">${itemIcon(s.id, 64, 'ico big')}<b>${esc(s.name)}</b><span class="muted mono">${esc(s.id)}</span><span class="badge">${esc(s.type)}</span>${s.damaged ? '<span class="badge hot">DAMAGED</span>' : ''}</div>
       <div class="row" style="margin-top:8px"><label class="muted">${s.type === 'Technology' ? 'Charge' : 'Amount'}</label>
         <input id="sAmt" type="number" min="0" value="${s.amount}" style="width:110px"><span class="muted">max ${s.max}</span>
         <button class="btn primary" id="sAmtGo">${ic('check')}Set</button><button class="btn" id="sMax">${ic('expand')}Max</button><button class="btn danger" id="sDel">${ic('trash')}Empty slot</button></div>`
@@ -77,7 +84,7 @@ function slotEditor(s) {
   const find = () => { clearTimeout(t); t = setTimeout(() => guard(async () => {
     const q = $('#sQ').value.trim(); if (!q) { $('#sRes').innerHTML = ''; return; }
     const rows = await api(`/api/items?q=${encodeURIComponent(q)}&type=${encodeURIComponent($('#sType').value)}`);
-    $('#sRes').innerHTML = rows.map(r => `<button class="btn chip" data-id="${esc(r.id)}" title="${esc(r.id)}">${esc(r.name)} <span class="muted">${esc(r.type)}</span></button>`).join(' ') || '<span class="muted">Nothing found.</span>';
+    $('#sRes').innerHTML = rows.map(r => `<button class="btn chip" data-id="${esc(r.id)}" title="${esc(r.id)}">${itemIcon(r.id, 32)}${esc(r.name)} <span class="muted">${esc(r.type)}</span></button>`).join(' ') || '<span class="muted">Nothing found.</span>';
     $$('#sRes button').forEach(b => b.onclick = () => guard(async () => {
       await invEdit('set', {x, y, id: b.dataset.id}); toast(`${b.textContent.trim()} added. Backup made.`);
       slotEditor(INV.data.slots.find(q => q.x === x && q.y === y));

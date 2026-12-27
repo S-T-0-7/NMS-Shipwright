@@ -48,6 +48,12 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px
   line-height:1.15;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
 .cell.locked{opacity:.25;cursor:default;background:repeating-linear-gradient(45deg,transparent 0 5px,#ffffff08 5px 10px)}.cell:hover:not(.locked){border-color:#4a5263}
 .cell.sel{outline:2px solid var(--accent)}.cell.dmg{border-color:var(--err)}.cell b{font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+/* The item's own icon: it fills the slot behind the words, dimmed enough to read over. */
+.cell{position:relative}.cell .ico{position:absolute;left:12%;top:10%;width:76%;height:64%;
+  object-fit:contain;opacity:.8;pointer-events:none}
+.cell b,.cell small{position:relative;z-index:1;text-shadow:0 1px 3px #000a,0 0 6px #000a}
+.ico.big{position:static;width:34px;height:34px;opacity:1;margin-right:2px;vertical-align:-10px}
+.btn.chip .ico{width:18px;height:18px;vertical-align:-4px;margin-right:4px;opacity:.95}
 .cell small{color:var(--muted)}.cell.Technology{background:#16202e}.cell.Product{background:#1d1a26}.cell.Substance{background:#162219}
 .rewlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px;margin-top:10px;max-height:46vh;overflow:auto}
 .rewlist .rew{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--panel)}

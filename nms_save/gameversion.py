@@ -17,7 +17,7 @@ from . import gamefiles
 from .gamefiles import CACHE, banks
 
 BUILD_FILE = os.path.join(CACHE, "build.json")
-DERIVED = ("models", "scan")  # rebuilt from game files, with no stamp of their own
+DERIVED = ("models", "scan", "icons")  # rebuilt from game files, with no stamp of their own
 
 
 class GameDataError(RuntimeError):

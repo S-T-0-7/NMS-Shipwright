@@ -11,7 +11,7 @@ import os
 import re
 
 from . import gamefiles, gamemeta, quests
-from .gamefiles import array, cstr, i32, read
+from .gamefiles import array, cstr, i32, read, vstr
 
 TABLES = {  # save InventoryType -> (table file, table class, row class)
     "Substance": ("nms_reality_gcsubstancetable.mbin", "cGcSubstanceTable", "cGcRealitySubstanceData"),
@@ -62,7 +62,10 @@ def catalogue() -> dict:
             name = (_english(cstr(b, o + f["Name"]["offset"], f["Name"]["size"]))
                     or _english(cstr(b, o + f["NameLower"]["offset"], f["NameLower"]["size"]))
                     or iid.replace("_", " ").title())
-            it = {"id": iid, "type": kind, "name": name.title() if name.isupper() else name}
+            it = {"id": iid, "type": kind, "name": name.title() if name.isupper() else name,
+                  #  The texture the game draws this item with, so a page can show the same
+                  #  picture the inventory screen does. Every row names one.
+                  "icon": vstr(b, o + f["Icon"]["offset"]) if "Icon" in f else ""}
             if kind == "Technology":
                 it.update(charge=i32(b, o + f["ChargeAmount"]["offset"]),
                           chargeable=bool(b[o + f["Chargeable"]["offset"]]),

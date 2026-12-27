@@ -1,12 +1,14 @@
 """Inventories, items and the unlock lists."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import zlib
 
 from flask import Blueprint, Response, jsonify, request
 
-from nms_save import extras, items
+from nms_save import extras, icons, items
 
 from webapp.common import body, open_save, ship_alias, tool_type_name, write
 
@@ -27,6 +29,31 @@ def api_inventory():
     kw = {k: b[k] for k in ("x", "y", "id", "amount", "count") if b.get(k) is not None}
     inv = items.edit_inventory(opened.readable, b["inv"], b["op"], **kw)
     return jsonify({**inv, "backup": write(opened)})
+
+
+@bp.route("/api/icon/<item_id>.png")
+def api_icon(item_id):
+    """The game's own icon for an item, as a PNG.
+
+    The browser holds on to these: an inventory asks for a few dozen at once and they only
+    change when the game does, which the build stamp in the tag takes care of.
+    """
+    size = int(request.args.get("size") or 64)
+    try:
+        from nms_save import gameversion
+        stamp = str(gameversion.build_id().get("exe"))
+    except Exception:
+        stamp = "0"
+    tag = '"ico%s-%d-%x"' % (hashlib.sha1(item_id.encode()).hexdigest()[:10], size,
+                             zlib.crc32(stamp.encode()))
+    if request.headers.get("If-None-Match") == tag:
+        return Response(status=304, headers={"ETag": tag, "Cache-Control": "no-cache"})
+    try:
+        data = icons.png(item_id, size)
+    except icons.IconError as e:
+        return jsonify({"ok": False, "error": str(e)}), 404
+    return Response(data, mimetype="image/png",
+                    headers={"ETag": tag, "Cache-Control": "no-cache"})
 
 
 @bp.route("/api/items")

@@ -139,12 +139,21 @@ function fbPreview() {
     /* Some choices carry no mesh of their own -- a capital freighter's _HULL_A3 draws nothing
        until the rows under it are picked too -- and a blank panel with no word for it reads as
        a broken preview. */
-    show3d('fbPreview', modelUrl($('#fbShip').value, 'parts=' + encodeURIComponent(parts.join(','))), null, head => {
-      if (head.groups.length) return;
+    const url = modelUrl($('#fbShip').value, 'parts=' + encodeURIComponent(parts.join(',')));
+    const nothing = head => {
+      if (head && head.groups.length) return;
       VIEWERS.fbPreview?.destroy(); delete VIEWERS.fbPreview;
       box.classList.remove('v3d');
       box.innerHTML = '<span class="muted">These parts draw nothing on their own. Pick a few more rows.</span>';
-    });
+    };
+    /* Load into the viewer that is already there rather than mounting a new one. A new one
+       starts at its own angle, so the thing being built jumped back to three-quarters view
+       every time a part was picked, however the user had turned it. */
+    if (VIEWERS.fbPreview && box.classList.contains('v3d')) {
+      VIEWERS.fbPreview.load(url).then(nothing).catch(e => toast(e.message, true));
+    } else {
+      show3d('fbPreview', url, null, nothing);
+    }
   }, 250);
 }
 

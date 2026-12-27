@@ -435,9 +435,29 @@ def _skinned(geometry: str) -> bool:
 _TRUNC_LEN = 15
 
 
+#  Some parts are in the scene twice: the part, and the shape node beside it that the exporter
+#  left behind -- _LS6R_1 next to _LS6R_Shape1, _Mag1Clip_1 next to _Mag1Clip_1Shape. The shape
+#  carries the same geometry under a name no description mentions, so it went past the check for
+#  which parts a seed picked and was drawn whatever that seed chose. The standard multi-tool has
+#  fifteen of them: a tool could come out wearing the right-side fitting of a seed that had none.
+SHAPE_NODE = re.compile(r"SHAPE(\d*)$")
+
+
+def _shape_of(up):
+    """The part a leftover shape node belongs to, or None."""
+    m = SHAPE_NODE.search(up)
+    if not m:
+        return None
+    head = up[:m.start()]
+    return head + m.group(1) if head.endswith("_") and m.group(1) else head.rstrip("_") or None
+
+
 def _canon(up, options, trunc):
     if up in options:
         return up
+    alt = _shape_of(up)
+    if alt in options:
+        return alt
     for o in trunc:
         if up.startswith(o):
             return o

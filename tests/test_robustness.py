@@ -2094,5 +2094,126 @@ class AToolIsColouredByItsSeed(unittest.TestCase):
             parse_look({"body": [64]})
 
 
+class ThePartsLeftBehindByTheExporter(unittest.TestCase):
+    """Some parts are in the scene twice: the part, and the shape node beside it that whoever
+    exported the model left behind -- _LS6R_1 next to _LS6R_Shape1. The shape carries the same
+    geometry under a name no description mentions, so it went past the check for which parts a
+    seed picked and was drawn whatever that seed chose."""
+
+    def names_in(self, ship):
+        from nms_procgen import model3d
+        from nms_procgen.generator import ROOTS
+        root = "MODELS/" + ROOTS[ship][len("models/"):].upper().replace(".DESCRIPTOR.MBIN", ".SCENE.MBIN")
+        scene = model3d._parsed(root)
+        out = {}
+
+        def walk(n):
+            typ, name, _, attrs, kids = n
+            if typ == "MESH" and attrs.get("HASH"):
+                out.setdefault(name.upper(), []).append(int(attrs["HASH"]))
+            for k in kids:
+                walk(k)
+        walk(scene[1])
+        return out
+
+    def test_a_shape_node_is_read_as_the_part_it_belongs_to(self):
+        from nms_procgen import model3d
+        from nms_procgen.generator import all_parts
+        options = {p for ps in all_parts("multitool").values() for p in ps}
+        trunc = sorted((o for o in options if len(o) >= model3d._TRUNC_LEN), key=len, reverse=True)
+        for node, part in (("_LS6R_SHAPE1", "_LS6R_1"), ("_MAG1CLIP_1SHAPE", "_MAG1CLIP_1"),
+                           ("_B4CAP_SHAPE2", "_B4CAP_2"), ("_B2T1R_2XRARESHAPE", "_B2T1R_2XRARE")):
+            self.assertIn(part, options, part)
+            self.assertEqual(model3d._canon(node, options, trunc), part, node)
+
+    def test_a_name_that_is_nobodys_shape_is_left_alone(self):
+        """EngineShape13 on the sail ship is a mesh in its own right, not a part's leftover."""
+        from nms_procgen import model3d
+        from nms_procgen.generator import all_parts
+        options = {p for ps in all_parts("solar").values() for p in ps}
+        trunc = sorted((o for o in options if len(o) >= model3d._TRUNC_LEN), key=len, reverse=True)
+        self.assertEqual(model3d._canon("ENGINESHAPE13", options, trunc), "ENGINESHAPE13")
+
+    def test_a_tool_does_not_wear_a_part_its_seed_did_not_pick(self):
+        from nms_procgen import generator, model3d
+        nodes = self.names_in("multitool")
+        for seed in (1, 2, 3, 0xDEADBEEF):
+            chosen = {pid for _, pid in generator.generate(seed, "multitool")}
+            drawn = {h for _, h, *_ in model3d.ship_meshes(seed, "multitool")}
+            for node, hashes in nodes.items():
+                part = model3d._shape_of(node)
+                if part is None or part not in {p for g in generator.all_parts("multitool").values() for p in g}:
+                    continue
+                if part in chosen:
+                    continue
+                for h in hashes:
+                    #  the same geometry can be shared by a part that was picked
+                    shared = any(other != node and part2 in chosen
+                                 for other, hs in nodes.items() if h in hs
+                                 for part2 in [model3d._canon(other, {p for g in generator.all_parts("multitool").values() for p in g}, [])])
+                    self.assertTrue(shared or h not in drawn,
+                                    f"{seed:#x}: {node} was drawn, but {part} was not picked")
+
+    def test_the_tools_that_change_are_only_tools(self):
+        """Ships were measured before and after: of 104 renders, the seven that changed were all
+        multi-tools. Nothing in the spacecraft carries a leftover shape node that names a part
+        the seed can turn off."""
+        from nms_procgen import generator, model3d
+        from nms_procgen.generator import ROOTS, TOOLS, all_parts
+        for ship in [k for k in ROOTS if k not in TOOLS]:
+            options = {p for ps in all_parts(ship).values() for p in ps}
+            for node in self.names_in(ship):
+                part = model3d._shape_of(node)
+                if part in options:
+                    #  living ship: _backfeet_ALOD0Shape and _TopHat_A2LOD0Shape. They name a
+                    #  part, and the part is one the generator always picks, so nothing moves.
+                    self.assertIn(ship, ("living",), f"{ship}: {node} names the part {part}")
+
+
+class ItemsWearTheirOwnPictures(unittest.TestCase):
+    """Every row of the game's item tables names the texture the inventory screen draws it with.
+    They are 256px DDS in one archive, which a browser will not show, so they are unpacked one
+    at a time and turned into PNGs."""
+
+    def test_every_item_the_game_knows_names_an_icon(self):
+        from nms_save import items
+        cat = items.catalogue()
+        self.assertGreater(len(cat), 2000)
+        without = [k for k, v in cat.items() if not v.get("icon")]
+        self.assertEqual(without[:5], [], "%d items name no icon" % len(without))
+
+    def test_an_icon_comes_back_as_a_png_of_the_asked_size(self):
+        import io
+        from PIL import Image
+        from nms_save import icons
+        for item, size in (("FUEL1", 32), ("CASING", 64), ("PROTECT", 128)):
+            data = icons.png(item, size)
+            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n", item)
+            with Image.open(io.BytesIO(data)) as im:
+                self.assertEqual(im.size, (size, size), item)
+
+    def test_a_rolled_upgrade_wears_the_icon_of_what_it_is(self):
+        """A procedural id is the base item plus a seed: ^UT_SHIPGUN1#1234 is a Shield upgrade."""
+        from nms_save import icons, items
+        base = next(k for k, v in items.catalogue().items() if v["type"] == "Technology" and v.get("icon"))
+        self.assertEqual(icons.icon_path("^%s#12345" % base), icons.icon_path(base))
+
+    def test_a_size_the_page_was_not_offered_is_refused(self):
+        from nms_save import icons
+        with self.assertRaises(icons.IconError):
+            icons.png("CASING", 57)
+
+    def test_the_route_serves_it_and_says_when_there_is_none(self):
+        import webapp.app
+        client = webapp.app.app.test_client()
+        ok = client.get("/api/icon/CASING.png?size=64")
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.headers["Content-Type"], "image/png")
+        again = client.get("/api/icon/CASING.png?size=64",
+                           headers={"If-None-Match": ok.headers["ETag"]})
+        self.assertEqual(again.status_code, 304, "the browser is being made to fetch it twice")
+        self.assertEqual(client.get("/api/icon/NOT_AN_ITEM.png").status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
