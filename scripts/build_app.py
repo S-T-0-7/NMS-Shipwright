@@ -79,6 +79,9 @@ def build(console=False):
             "--console" if console else "--windowed", "--onedir", "--distpath", str(ROOT / ("dist-debug" if console else "dist")),
             "--workpath", str(work), "--specpath", str(work),
             "--collect-all", "unicorn", "--collect-all", "hgpaktool",
+            # PyInstaller packs with upx whenever it finds it on the build machine; pin it off
+            # so a build is the same regardless of what is installed where it runs
+            "--noupx",
             "--exclude-module", "PIL", "--exclude-module", "pandas", "--exclude-module", "tkinter",
             "--hidden-import", "webapp.app", "--paths", str(ROOT)]
     if WINDOWS:  # the native window (WebView2) and exe metadata are Windows-only; Linux uses the browser
