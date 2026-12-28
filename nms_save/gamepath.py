@@ -62,12 +62,42 @@ def saved_dir() -> str:
     return _settings().get("nms_dir", "")
 
 
+def nearby_install(folder: str) -> str:
+    """The real install at or beside `folder`, or "" -- the picker is one level out a lot.
+
+    Game Pass keeps the game in a Content folder inside "No Man's Sky", so the folder with the
+    game's name in it is not the install; a file-picker set to Binaries or GAMEDATA leaves you
+    one level too deep; and steamapps/common holds the install as a child.
+    """
+    if looks_like_game(folder):
+        return folder
+    if not folder or not os.path.isdir(folder):
+        return ""
+    tries = [_child(folder, "Content")]                    # Game Pass
+    tries += [os.path.dirname(folder)]                     # picked Binaries or GAMEDATA
+    tries += [_child(_child(folder, "No Man's Sky"), "Content"),
+              _child(folder, "No Man's Sky")]              # picked the library folder
+    try:  # any other single child, for a renamed copy
+        tries += [os.path.join(folder, e) for e in sorted(os.listdir(folder))[:40]]
+    except OSError:
+        pass
+    for cand in tries:
+        if cand and looks_like_game(cand):
+            return os.path.abspath(cand)
+    return ""
+
+
 def save_dir(folder: str) -> str:
     """Remember the folder the user picked. Raises if it is not a game install."""
     folder = os.path.abspath(os.path.expandvars(os.path.expanduser(folder or "")))
-    if not looks_like_game(folder):
-        raise GamePathError(f"{folder} is not a No Man's Sky folder: it has no Binaries/NMS.exe "
-                            "and GAMEDATA/PCBANKS. Pick the folder the game itself is in.")
+    found = nearby_install(folder)
+    if found:
+        folder = found
+    else:
+        raise GamePathError(f"{folder} is not a No Man's Sky folder, and neither is anything just "
+                            "inside or above it: a game folder has Binaries/NMS.exe and "
+                            "GAMEDATA/PCBANKS in it. On Game Pass that is the Content folder "
+                            "inside No Man's Sky.")
     remember("nms_dir", folder)
     find.cache_clear()
     return folder
@@ -92,6 +122,11 @@ def remember(name: str, value) -> None:
     data = _settings()
     data[name] = value
     _write_settings(data)
+
+
+def _drives() -> list:
+    """Drive roots that exist, so a game on something other than C: is still found."""
+    return [f"{c}:\\" for c in "CDEFGHIJKLMNOPQRSTUVWXYZ" if os.path.isdir(f"{c}:\\")]
 
 
 def _reg(root, key, value):
@@ -161,7 +196,9 @@ def _candidates():
     # Microsoft Store / Game Pass, and the usual manual spots
     for pattern in (os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "WindowsApps",
                                  "HelloGames.NoMansSky_*", "*"),
-                    r"C:\XboxGames\No Man's Sky\Content", r"C:\Games\No Man's Sky", r"D:\Games\No Man's Sky"):
+                    *[os.path.join(d, p) for d in _drives()
+                      for p in (os.path.join("XboxGames", "No Man's Sky", "Content"),
+                                os.path.join("Games", "No Man's Sky"))]):
         for hit in glob.glob(pattern):
             yield hit
 

@@ -177,6 +177,17 @@ def borrow():
         yield _SHARED["sg"]
 
 
+def forget():
+    """Drop the shared SystemGen, so the next borrow() builds a fresh one.
+
+    Needed whenever the game files underneath it change -- a new build, or the user pointing
+    the tool at a different install. The old one has the previous NMS.exe loaded in its
+    emulator and would keep generating systems from it.
+    """
+    with _SHARED_LOCK:
+        _SHARED["sg"] = None
+
+
 def confirm(seed, rows):
     """Generate each candidate system from locate() and keep the ones that really hold `seed`.
 

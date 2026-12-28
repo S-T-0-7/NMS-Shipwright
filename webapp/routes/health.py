@@ -64,10 +64,11 @@ def health(deep=False):
               _check("Save files", "everything", lambda: f"{len(locator.find_saves())} saves found"),
               _check("Save format", "everything", _save_format)]
     if deep:
-        from webapp.routes.find import system_gen
+        from nms_procgen import systemgen
 
         def one_system():
-            return "%d ships in one system" % len(system_gen().system(0xBE0008220992)["ships"])
+            with systemgen.borrow() as sg:
+                return "%d ships in one system" % len(sg.system(0xBE0008220992)["ships"])
 
         def colours():
             return textures.ship_look("0x8BA812880CFAAA1C", "fighter")["colours"]["primary"]["index"] and "ok"
@@ -103,10 +104,10 @@ def api_gamedir():
     """Point the tool at the player's No Man's Sky folder (when it was not found on its own)."""
     folder = gamepath.save_dir(body().get("path", ""))
     gameversion.refresh(everything=True)  # anything read from the old guess is wrong
+    from nms_procgen import systemgen
     from webapp.routes.designer import models_forget
-    from webapp.routes.find import SYSGEN
     models_forget()
-    SYSGEN["sg"] = None
+    systemgen.forget()
     return jsonify({"ok": True, "nms_dir": folder, "health": health(False)})
 
 
@@ -114,10 +115,10 @@ def api_gamedir():
 def api_health_refresh():
     """Throw away the copies of game files and read them again (after a game update)."""
     gameversion.refresh(everything=bool(body().get("everything", True)))
+    from nms_procgen import systemgen
     from webapp.routes.designer import models_forget
-    from webapp.routes.find import SYSGEN
     models_forget()
-    SYSGEN["sg"] = None
+    systemgen.forget()
     return jsonify(health(False))
 
 

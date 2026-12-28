@@ -2215,5 +2215,109 @@ class ItemsWearTheirOwnPictures(unittest.TestCase):
         self.assertEqual(client.get("/api/icon/NOT_AN_ITEM.png").status_code, 404)
 
 
+class FolderPicker(unittest.TestCase):
+    """What a player actually points the tool at when it cannot find the game itself."""
+
+    def _install(self, where):
+        os.makedirs(os.path.join(where, "Binaries"), exist_ok=True)
+        os.makedirs(os.path.join(where, "GAMEDATA", "PCBANKS"), exist_ok=True)
+        open(os.path.join(where, "Binaries", "NMS.exe"), "wb").close()
+        return where
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        from nms_save import gamepath
+        self.gamepath = gamepath
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_the_game_pass_copy_is_a_level_down_in_content(self):
+        """Game Pass puts the install in Content, so the folder named after the game is not it."""
+        root = os.path.join(self.tmp.name, "XboxGames", "No Man's Sky")
+        content = self._install(os.path.join(root, "Content"))
+        self.assertEqual(content, self.gamepath.nearby_install(root))
+
+    def test_picking_binaries_or_gamedata_still_finds_the_install(self):
+        game = self._install(os.path.join(self.tmp.name, "No Man's Sky"))
+        for inside in ("Binaries", "GAMEDATA"):
+            self.assertEqual(game, self.gamepath.nearby_install(os.path.join(game, inside)), inside)
+
+    def test_picking_the_steam_library_folder_finds_the_game_inside_it(self):
+        common = os.path.join(self.tmp.name, "steamapps", "common")
+        game = self._install(os.path.join(common, "No Man's Sky"))
+        self.assertEqual(game, self.gamepath.nearby_install(common))
+
+    def test_a_folder_with_no_game_anywhere_near_it_is_still_refused(self):
+        empty = os.path.join(self.tmp.name, "nothing", "here")
+        os.makedirs(empty)
+        self.assertEqual("", self.gamepath.nearby_install(empty))
+        with self.assertRaises(self.gamepath.GamePathError) as caught:
+            self.gamepath.save_dir(empty)
+        self.assertIn("GAMEDATA", str(caught.exception))
+
+    def test_the_game_is_looked_for_on_every_drive_not_just_c(self):
+        """Xbox and manual installs land on whatever drive had room."""
+        for drive in self.gamepath._drives():
+            self.assertTrue(os.path.isdir(drive), drive)
+        self.assertIn("C:" + os.sep, self.gamepath._drives())
+
+
+class DeferredImports(unittest.TestCase):
+    """Imports written inside a function only run when that function does.
+
+    Nothing -- not start-up, not a test that never calls the route -- notices when the name
+    they ask for has been renamed or dropped, so they rot quietly and then take out one
+    button in the shipped build. This reads every one of them without running it.
+    """
+    PACKAGES = ("webapp", "nms_save", "nms_procgen")
+
+    def _names(self):
+        import ast
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for pkg in self.PACKAGES:
+            for where, _dirs, files in os.walk(os.path.join(root, pkg)):
+                for name in files:
+                    if not name.endswith(".py"):
+                        continue
+                    path = os.path.join(where, name)
+                    with open(path, encoding="utf-8") as f:
+                        tree = ast.parse(f.read(), path)
+                    for node in ast.walk(tree):
+                        if isinstance(node, ast.ImportFrom) and node.module:
+                            if node.module.split(".")[0] in self.PACKAGES:
+                                yield os.path.relpath(path, root), node
+
+    def test_every_name_imported_from_our_own_packages_is_really_there(self):
+        import importlib
+        import importlib.util
+        missing = []
+        for path, node in self._names():
+            try:
+                mod = importlib.import_module(node.module)
+            except Exception as e:
+                missing.append("%s:%d imports %s, which will not import (%s)"
+                               % (path, node.lineno, node.module, type(e).__name__))
+                continue
+            for alias in node.names:
+                if alias.name == "*" or hasattr(mod, alias.name):
+                    continue
+                try:  # a submodule counts, even before anything has imported it
+                    if importlib.util.find_spec(mod.__name__ + "." + alias.name):
+                        continue
+                except (ImportError, AttributeError, ValueError):
+                    pass
+                missing.append("%s:%d  from %s import %s"
+                               % (path, node.lineno, node.module, alias.name))
+        self.assertEqual([], missing, "imports that would raise if the code reached them:" +
+                         "".join("" + m for m in missing))
+
+    def test_the_folder_picker_and_the_re_read_button_can_drop_the_generator(self):
+        """Both went through a name find.py no longer had, so both died on a fresh install."""
+        from nms_procgen import systemgen
+        self.assertTrue(callable(systemgen.forget))
+        systemgen.forget()  # safe with nothing borrowed yet
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
