@@ -66,6 +66,11 @@ def find_saves(root: str | None = None) -> list[SaveFile]:
     roots = [root] if root else save_roots()
     results = []
     seen = set()
+    if not root and WINDOWS:          # Xbox app / Game Pass keeps saves in the WGS container store
+        from nms_save import wgs
+        for w in wgs.list_saves():
+            results.append(SaveFile(path=w["handle"], profile=w["profile"], slot_name=w["name"],
+                                    mtime=w["mtime"], size=w["size"]))
     for base in roots:
         for path in glob(os.path.join(base, "*", "save*.hg")):
             if path in seen:

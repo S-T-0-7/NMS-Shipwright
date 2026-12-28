@@ -5,6 +5,7 @@
 import json
 import os
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
@@ -2261,6 +2262,169 @@ class FolderPicker(unittest.TestCase):
         for drive in self.gamepath._drives():
             self.assertTrue(os.path.isdir(drive), drive)
         self.assertIn("C:" + os.sep, self.gamepath._drives())
+
+
+class GamePassSaves(unittest.TestCase):
+    """The Xbox / Game Pass WGS container store, built to spec and driven end to end.
+
+    There is no real Game Pass install on the build machine, so this stands up a synthetic wgs
+    tree whose containers.index and container.N bytes follow the documented format exactly, then
+    runs the tool's own open/edit/write/backup/restore over it. It proves the format logic and
+    the storage seam; it cannot prove the bytes match a real console-written save.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cache = os.path.join(self.tmp.name, "cache")
+        self.local = os.path.join(self.tmp.name, "local")
+        os.makedirs(self.cache)
+        os.environ["NMS_TOOL_CACHE"] = self.cache
+        os.environ["LOCALAPPDATA"] = self.local
+        for mod in [m for m in list(sys.modules) if m.startswith(("nms_save", "nms_procgen", "webapp"))]:
+            del sys.modules[mod]
+        from nms_save import codec, save, wgs, locator
+        self.codec, self.save, self.wgs, self.locator = codec, save, wgs, locator
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    # -- builders that emit the exact on-disk bytes -----------------------------
+
+    def _wstr(self, text):
+        return struct.pack("<i", len(text)) + text.encode("utf-16-le")
+
+    def _index(self, entries):
+        import uuid
+        out = bytearray()
+        out += struct.pack("<I", 0x0E)                 # type/version
+        out += struct.pack("<i", len(entries))         # container count
+        out += self._wstr("")                          # package display name (empty on PC)
+        out += self._wstr("HelloGames.NoMansSky_bs190hzg1sesy!App")
+        out += struct.pack("<Q", 0x01D9000000000000)   # FILETIME
+        out += struct.pack("<I", 0)                    # unknown
+        out += self._wstr("index-id")
+        out += b"\x00" * 8                             # unknown
+        guids = {}
+        for name, num, size in entries:
+            g = uuid.uuid4()
+            guids[name] = g
+            out += self._wstr(name)
+            out += self._wstr(name)                    # duplicate
+            out += self._wstr("0x8000000000000000")    # quoted-hex text
+            out += struct.pack("<B", num)
+            out += struct.pack("<I", 1)                # save type
+            out += g.bytes_le                          # folder GUID
+            out += struct.pack("<Q", 0x01D9000000000000)
+            out += b"\x00" * 8                         # unknown
+            out += struct.pack("<I", size)             # blob size
+            out += b"\x00" * 4                         # unknown
+        return bytes(out), guids
+
+    def _container(self, name, blob_guid):
+        nb = name.encode("utf-16-le")[:128]
+        nb = nb + b"\x00" * (128 - len(nb))
+        return b"\x04\x00\x00\x00" + struct.pack("<i", 1) + nb + blob_guid.bytes_le + blob_guid.bytes_le
+
+    def _tree(self, saves):
+        """saves: {container_name: json_text}. Returns the user dir."""
+        import uuid
+        user = os.path.join(self.local, "Packages", "HelloGames.NoMansSky_bs190hzg1sesy",
+                            "SystemAppData", "wgs", "000000000000ABCD_28551786326CA3F1")
+        os.makedirs(user)
+        entries = []
+        blobs = {}
+        for name, text in saves.items():
+            raw = self.codec.encode(text, chunked=False)
+            blobs[name] = raw
+            entries.append((name, 1, len(raw)))
+        index, guids = self._index(entries)
+        with open(os.path.join(user, "containers.index"), "wb") as f:
+            f.write(index)
+        for name, text in saves.items():
+            folder = os.path.join(user, guids[name].hex.upper())
+            os.makedirs(folder)
+            blob_guid = uuid.uuid4()
+            with open(os.path.join(folder, "container.1"), "wb") as f:
+                f.write(self._container(name, blob_guid))
+            with open(os.path.join(folder, blob_guid.hex.upper()), "wb") as f:
+                f.write(blobs[name])
+        return user
+
+    # -- the tests --------------------------------------------------------------
+
+    def test_a_game_pass_save_reads_back_as_itself(self):
+        user = self._tree({"save.hg": '{"version":1,"note":"hello"}'})
+        handle = self.wgs.make_handle(user, "save.hg")
+        self.assertEqual(b'{"version":1,"note":"hello"}', self.wgs.read(handle).rstrip(b"\x00"))
+        opened = self.save.open_save(handle)
+        self.assertEqual("hello", opened.readable["note"])
+
+    def test_the_locator_lists_it_with_slot_and_kind(self):
+        self._tree({"save.hg": '{"a":1}', "save2.hg": '{"a":2}', "mf_save.hg": '{"a":9}'})
+        # the build machine has real Steam save.hg files too; keep only the Game Pass ones
+        saves = {s.slot_name: s for s in self.locator.find_saves() if self.wgs.is_handle(s.path)}
+        self.assertIn("save.hg", saves)
+        self.assertIn("save2.hg", saves)
+        self.assertNotIn("mf_save.hg", saves)          # manifests are not saves
+        self.assertTrue(self.wgs.is_handle(saves["save.hg"].path))
+        self.assertEqual(1, saves["save.hg"].slot)
+        self.assertEqual("Autosave", saves["save.hg"].kind)
+        self.assertEqual("Manual save", saves["save2.hg"].kind)
+
+    def test_writing_bumps_the_generation_and_the_game_still_finds_it(self):
+        user = self._tree({"save.hg": '{"version":1,"note":"hello"}'})
+        handle = self.wgs.make_handle(user, "save.hg")
+        entry = next(e for e in self._entries(user) if e.name == "save.hg")
+        folder = os.path.join(user, self.wgs._guid_name(entry.folder))
+        old_blob = self.wgs._locate(user, "save.hg")[3]
+
+        opened = self.save.open_save(handle)
+        opened.readable["note"] = "edited"
+        opened.write()
+
+        entry2 = next(e for e in self._entries(user) if e.name == "save.hg")
+        self.assertEqual(2, entry2.num, "the index must point at the new generation")
+        self.assertTrue(os.path.exists(os.path.join(folder, "container.2")))
+        self.assertFalse(os.path.exists(os.path.join(folder, "container.1")), "old generation cleaned")
+        self.assertFalse(os.path.exists(old_blob), "old blob cleaned")
+        self.assertEqual("edited", self.save.open_save(handle).readable["note"])
+
+    def test_only_three_fields_of_the_index_change_on_write(self):
+        """Everything but the one entry's generation, size and timestamp must be byte-identical."""
+        user = self._tree({"save.hg": '{"n":"a"}'})
+        with open(os.path.join(user, "containers.index"), "rb") as _f:
+            before = _f.read()
+        entry = next(e for e in self._entries(user) if e.name == "save.hg")
+        handle = self.wgs.make_handle(user, "save.hg")
+        opened = self.save.open_save(handle)
+        opened.readable["n"] = "bb"
+        opened.write()
+        with open(os.path.join(user, "containers.index"), "rb") as _f:
+            after = _f.read()
+        self.assertEqual(len(before), len(after))
+        changed = [i for i in range(len(before)) if before[i] != after[i]]
+        allowed = {entry.num_off} | set(range(entry.created_off, entry.created_off + 8)) \
+            | set(range(entry.size_off, entry.size_off + 4))
+        self.assertTrue(set(changed).issubset(allowed),
+                        "write touched index bytes outside the generation/size/timestamp fields")
+
+    def test_backup_and_restore_round_trip_outside_the_game_folder(self):
+        user = self._tree({"save.hg": '{"n":"original"}'})
+        handle = self.wgs.make_handle(user, "save.hg")
+        opened = self.save.open_save(handle)
+        opened.readable["n"] = "changed"
+        backup = opened.write()
+        self.assertTrue(backup and os.path.exists(backup))
+        self.assertFalse(backup.startswith(self.local),
+                         "backups must not live in the game's wgs folder, where it enumerates saves")
+        self.assertIn(self.cache, backup)
+        self.assertEqual("changed", self.save.open_save(handle).readable["n"])
+        self.save.restore_backup(handle, backup)
+        self.assertEqual("original", self.save.open_save(handle).readable["n"])
+
+    def _entries(self, user):
+        with open(os.path.join(user, "containers.index"), "rb") as f:
+            return self.wgs._parse_index(f.read())
 
 
 class DeferredImports(unittest.TestCase):

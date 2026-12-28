@@ -269,7 +269,8 @@ def game_running(fresh: bool = False):
 
 
 def open_save(path):
-    if not path or not os.path.exists(path):
+    from nms_save import wgs
+    if not path or (not wgs.is_handle(path) and not os.path.exists(path)):
         raise ValueError("Missing or invalid save path")
     return save.open_save(path)
 

@@ -1,10 +1,8 @@
 """Currencies, quests, backups and whole-save export/import."""
 from __future__ import annotations
 
-import glob
 import os
 import re
-import shutil
 
 from flask import Blueprint, jsonify, request
 
@@ -92,17 +90,7 @@ def api_backups_restore():
     b = body()
     path, src = b.get("path"), b.get("file")
     open_save(path)
-    if not src or not os.path.exists(src) or not src.startswith(path + "."):
-        raise ValueError("Unknown backup file")
     if game_running(fresh=True):   # about to write: do not trust a cached answer
         raise GameRunning("No Man's Sky is running -- quit the game first.")
-    safety = save.backup_path_for(path)
-    shutil.copy2(path, safety)
-    with open(src, "rb") as f:
-        data = f.read()
-    with open(path, "wb") as f:
-        f.write(data)
-    # The safety copy is a backup like any other, so it counts against the limit -- but only
-    # once the restore is down, and never the file it was restored from.
-    save.prune_backups(path, protect=[src])
+    safety = save.restore_backup(path, src)
     return jsonify({"ok": True, "safety_copy": safety})
