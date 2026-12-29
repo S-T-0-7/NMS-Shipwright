@@ -2257,6 +2257,28 @@ class FolderPicker(unittest.TestCase):
             self.gamepath.save_dir(empty)
         self.assertIn("GAMEDATA", str(caught.exception))
 
+    def test_a_present_but_unreadable_install_reports_permissions_not_absence(self):
+        """The Game Pass copy sits in a folder Windows owns: present, stat-able, but read-denied.
+
+        os.path.exists passes there while open() does not, so detection must probe a real read
+        and, when it is blocked, say so -- not the misleading "not found / probably updated".
+        """
+        game = self._install(os.path.join(self.tmp.name, "XboxGames", "No Man's Sky", "Content"))
+        self.assertEqual("ok", self.gamepath.game_access(game))
+        original = self.gamepath._can_read
+        self.gamepath._can_read = lambda path: False      # stand in for an ACL that denies reads
+        try:
+            self.assertEqual("denied", self.gamepath.game_access(game))
+            self.assertFalse(self.gamepath.looks_like_game(game))
+            with self.assertRaises(self.gamepath.GamePathError) as caught:
+                self.gamepath.save_dir(os.path.dirname(game))   # points one level out, as a picker does
+            message = str(caught.exception)
+            self.assertIn("blocking", message)
+            self.assertIn("Read", message)
+            self.assertNotIn("not a No Man's Sky folder", message)
+        finally:
+            self.gamepath._can_read = original
+
     def test_the_game_is_looked_for_on_every_drive_not_just_c(self):
         """Xbox and manual installs land on whatever drive had room."""
         for drive in self.gamepath._drives():

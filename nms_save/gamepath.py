@@ -41,13 +41,44 @@ def _child(folder: str, name: str) -> str:
     return direct
 
 
-def looks_like_game(folder: str) -> bool:
-    """True if `folder` is a No Man's Sky install (has the program and the archives)."""
-    if not folder:
+def _can_read(path: str) -> bool:
+    """Whether this process can actually read `path`, not merely stat it.
+
+    On the Microsoft Store / Game Pass copy the game lives under a folder Windows owns, where a
+    file's attributes are visible through the parent but reading the file itself is denied by its
+    ACL. os.path.exists() and os.stat() pass there; an actual open() is the only honest check.
+    """
+    try:
+        with open(path, "rb") as f:
+            f.read(1)
+        return True
+    except OSError:
         return False
+
+
+def game_access(folder: str) -> str:
+    """Classify `folder`: "ok" (a usable install), "denied" (the game is there but unreadable),
+    or "no" (not an install)."""
+    if not folder:
+        return "no"
     nms = _child(_child(folder, "Binaries"), "NMS.exe")
     banks = _child(_child(folder, "GAMEDATA"), "PCBANKS")
-    return os.path.exists(nms) and os.path.isdir(banks)
+    if not (os.path.exists(nms) and os.path.isdir(banks)):
+        return "no"
+    if not _can_read(nms):
+        return "denied"
+    try:                        # listing PCBANKS is denied under the same ACLs
+        with os.scandir(banks) as it:
+            for _ in it:
+                break
+    except OSError:
+        return "denied"
+    return "ok"
+
+
+def looks_like_game(folder: str) -> bool:
+    """True if `folder` is a No Man's Sky install this tool can actually read."""
+    return game_access(folder) == "ok"
 
 
 def _settings() -> dict:
@@ -62,6 +93,22 @@ def saved_dir() -> str:
     return _settings().get("nms_dir", "")
 
 
+def _candidate_installs(folder: str):
+    """The folders worth testing when the user points near, but not exactly at, the install."""
+    yield folder
+    if not folder or not os.path.isdir(folder):
+        return
+    yield _child(folder, "Content")                        # Game Pass
+    yield os.path.dirname(folder)                           # picked Binaries or GAMEDATA
+    yield _child(_child(folder, "No Man's Sky"), "Content")
+    yield _child(folder, "No Man's Sky")                    # picked the library folder
+    try:  # any other single child, for a renamed copy
+        for e in sorted(os.listdir(folder))[:40]:
+            yield os.path.join(folder, e)
+    except OSError:
+        pass
+
+
 def nearby_install(folder: str) -> str:
     """The real install at or beside `folder`, or "" -- the picker is one level out a lot.
 
@@ -69,30 +116,34 @@ def nearby_install(folder: str) -> str:
     game's name in it is not the install; a file-picker set to Binaries or GAMEDATA leaves you
     one level too deep; and steamapps/common holds the install as a child.
     """
-    if looks_like_game(folder):
-        return folder
-    if not folder or not os.path.isdir(folder):
-        return ""
-    tries = [_child(folder, "Content")]                    # Game Pass
-    tries += [os.path.dirname(folder)]                     # picked Binaries or GAMEDATA
-    tries += [_child(_child(folder, "No Man's Sky"), "Content"),
-              _child(folder, "No Man's Sky")]              # picked the library folder
-    try:  # any other single child, for a renamed copy
-        tries += [os.path.join(folder, e) for e in sorted(os.listdir(folder))[:40]]
-    except OSError:
-        pass
-    for cand in tries:
+    for cand in _candidate_installs(folder):
         if cand and looks_like_game(cand):
             return os.path.abspath(cand)
     return ""
 
 
+def _blocked_install(folder: str) -> str:
+    """A nearby install the game is in but Windows won't let this app read, or "" if none."""
+    for cand in _candidate_installs(folder):
+        if cand and game_access(cand) == "denied":
+            return os.path.abspath(cand)
+    return ""
+
+
 def save_dir(folder: str) -> str:
-    """Remember the folder the user picked. Raises if it is not a game install."""
+    """Remember the folder the user picked. Raises if it is not a usable game install."""
     folder = os.path.abspath(os.path.expandvars(os.path.expanduser(folder or "")))
     found = nearby_install(folder)
+    blocked = "" if found else _blocked_install(folder)
     if found:
         folder = found
+    elif blocked:
+        raise GamePathError(f"No Man's Sky is in {blocked}, but Windows is blocking this app from "
+                            "reading it. This is normal for the Microsoft Store / Game Pass copy, "
+                            "whose folder Windows owns. Give your Windows account Read access to "
+                            "that folder -- right-click it > Properties > Security > Edit, add your "
+                            "user with Read & execute -- then point the tool at it again. (The "
+                            "Steam and GOG copies never need this.)")
     else:
         raise GamePathError(f"{folder} is not a No Man's Sky folder, and neither is anything just "
                             "inside or above it: a game folder has Binaries/NMS.exe and "
