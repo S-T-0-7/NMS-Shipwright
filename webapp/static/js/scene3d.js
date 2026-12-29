@@ -56,6 +56,11 @@
 
   const CLASS = {paint: {col: [.75, .75, .78], spec: .35}, secondary: {col: [.62, .6, .56], spec: .35},
                  metal: {col: [.52, .54, .58], spec: .8}, dark: {col: [.12, .12, .14], spec: .3},
+                 // The multi-tool trigger: a fixed red the game bakes in, not a seed colour.
+                 accent: {col: [.92, .15, .11], spec: .35},
+                 // Panel lines and placards laid over a module's skin, nudged toward the camera so
+                 // the bodywork they share a plane with does not swallow them (see viewer.js).
+                 decal: {col: [.12, .13, .15], spec: .22, decal: true},
                  glass: {col: [.1, .16, .24], spec: 1.2, alpha: .45, blend: 'alpha'},
                  light: {col: [.45, .85, 1], emit: .85, spec: 0, alpha: .8, blend: 'add'},
                  glow: {col: [.5, .85, 1], emit: .9, spec: 0, alpha: .7, blend: 'add'}};
@@ -252,7 +257,7 @@
         const c = CLASS[g.class] || CLASS.paint;
         return {vao, count: g.indices, col: c.col || [.75, .75, .78], emit: c.emit || 0,
                 spec: c.spec === undefined ? .4 : c.spec, alpha: c.alpha === undefined ? 1 : c.alpha,
-                blend: c.blend || null};
+                blend: c.blend || null, decal: !!c.decal};
       });
       const part = {groups, bounds: head.bounds};
       S.parts.set(id, part);
@@ -315,7 +320,11 @@
               gl.uniform1f(U('alpha'), g.alpha);
             }
             gl.bindVertexArray(g.vao);
+            // Decals sit on a part's skin; pull them a hair forward so they win the depth test
+            // over the surface they share a plane with.
+            if (!pickMode && g.decal) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -1); }
             gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0);
+            if (!pickMode && g.decal) gl.disable(gl.POLYGON_OFFSET_FILL);
           }
         }
       };

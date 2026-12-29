@@ -38,6 +38,10 @@
   <aside class="bpal">
     <input id="bSearch" placeholder="Search parts...">
     <div id="bGroups"></div>
+    <div class="bpreview" id="bPreview" hidden>
+      <div class="bpreview-view" id="bPreviewView"></div>
+      <div class="bpreview-name muted" id="bPreviewName"></div>
+    </div>
   </aside>
 
   <main class="bstage"><div id="bView"></div>
@@ -48,6 +52,7 @@
   <aside class="binsp" id="bInsp"></aside>
 </div>
 <div id="toast"></div>
+<script src="/static/viewer.js"></script>
 <script src="/static/js/scene3d.js"></script>
 <script src="/static/js/builder.js"></script>
 </body>

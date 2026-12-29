@@ -256,7 +256,12 @@ async function setupPaint(slot, ship, seed) {
      This had them the other way round for interceptors, which showed in the 3D preview. */
   const body = () => S.channels.Primary || S.channels[channels[0].alt];
   const trim = () => S.channels.Alternative1 || body();
-  const livePreview = () => VIEWERS.sView && VIEWERS.sView.setColours({paint: body().rgb, secondary: trim().rgb});
+  // An unpainted ship has no stored colours, so S.channels falls back to black; pushing that to
+  // the viewer would paint the whole ship black over its own seed colours. So the live preview
+  // holds off until there is a real paint to show -- a ship painted in game, or a colour the
+  // user has just clicked -- and otherwise leaves the model showing what the seed draws.
+  let overriding = !!(S.paint && S.paint.channels);
+  const livePreview = () => { if (overriding) VIEWERS.sView && VIEWERS.sView.setColours({paint: body().rgb, secondary: trim().rgb}); };
   const label = alt => (channels.find(c => c.alt === alt) || {}).name || alt;
   const pickOf = alt => S.channels[alt].pick || nearestColour(paints, S.channels[alt].rgb);
   const chips = () => {
@@ -268,7 +273,7 @@ async function setupPaint(slot, ship, seed) {
     $('#pPicking').textContent = `Click a colour to set the ${label(S.target).toLowerCase()}`;
     livePreview();
   };
-  const choose = p => { S.channels[S.target] = {rgb: p.rgb, index: -1, pick: p}; chips(); };
+  const choose = p => { overriding = true; S.channels[S.target] = {rgb: p.rgb, index: -1, pick: p}; chips(); };
   const swatches = () => {
     /* Two bands rather than a dropdown: the metallics look different enough to be worth
        keeping apart, and everything is on screen at once either way. */

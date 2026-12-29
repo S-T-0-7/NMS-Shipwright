@@ -176,17 +176,38 @@ def api_model():
                 colours["paint"] = born
         except Exception:
             pass
-    #  A ship's body takes Paint/Primary. A multi-tool's takes Paint/Unique, which is a different
-    #  colour off the same palette and has no slot of its own here, so it is read off the tool's
-    #  own texture picks and put in the slot its body is drawn with.
+    #  A ship's body takes Paint/Primary. A multi-tool's body is read off its own texture picks
+    #  instead, because it is not always Primary: a standard tool's body is Paint/Unique, but the
+    #  starter (pristine) tool has no Unique slot and draws its body from the BASE layer of its
+    #  body material, which is Paint/Alternative1. Primary is only the overlay sheet on that tool,
+    #  so taking Primary -- the ship rule -- paints the whole body the overlay's colour, green
+    #  where the body is really orange. So: use Unique if the tool has it, else the base coat of
+    #  the body material (the BASE Paint layer that is not a trim or a decal sheet).
     if ship in TOOLS and colours:
         try:
-            for t in textures.ship_look(seed, ship)["textures"]:
-                if t["palette"] == "Paint" and t["alt"] == "Unique" and t["rgb"]:
-                    colours["paint"] = t["rgb"]
-                    break
+            picks = textures.ship_look(seed, ship)["textures"]
+            unique = next((t["rgb"] for t in picks
+                           if t["palette"] == "Paint" and t["alt"] == "Unique" and t["rgb"]), None)
+            if unique:
+                colours["paint"] = unique
+            else:
+                base = next((t["rgb"] for t in picks
+                             if t["layer"] == "BASE" and t["palette"] == "Paint" and t["rgb"]
+                             and "TRIM" not in str(t["list"]).upper()
+                             and "DECAL" not in str(t["list"]).upper()), None)
+                if base:
+                    #  The base coat sits under an overlay sheet in game that mutes it a shade
+                    #  (and the viewer lifts a lit surface besides), so the raw swatch reads too
+                    #  bright. Knocking it back a fifth lands it on the deeper orange the body
+                    #  really wears, without inventing a colour off the palette.
+                    colours["paint"] = [c * 0.8 for c in base]
         except Exception:   # colours are a bonus; the shape still shows
             pass
+        #  The cap over the top of the shell is a decal sheet sitting on the bodywork, so in game
+        #  it wears the body's paint, not the dark panel-line grey a ship's decals get. Left on the
+        #  default it capped the tool in black; point it at the body colour so the top reads orange
+        #  with the sheet's panel lines showing through.
+        colours["decal"] = colours.get("paint")
     for k in ("paint", "secondary", "dark"):
         if a.get(k):
             h = a[k].lstrip("#")

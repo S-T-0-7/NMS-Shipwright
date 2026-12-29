@@ -68,15 +68,23 @@ async function loadFleet() {
 async function loadMultitools() {
   if (!S.path) return;
   const d = await extras();
-  $('#uTools').innerHTML = d.multitools.map(m => `<div class="card"><div class="row"><b>${esc(m.name || m.type)}</b>${m.active ? '<span class="badge hot">EQUIPPED</span>' : ''}
-    <span class="muted">${esc(m.type)}${m.large ? '<span title="The flag the save itself carries. Pistol and rifle above are measured off the model, so if the two ever disagree you can see both."> &middot; large</span>' : ''} &middot; ${m.slots} slots</span></div>
-    <div class="form" style="margin-top:8px"><label>Name</label><input id="mt_n${m.index}" value="${esc(m.name)}" placeholder="(unnamed)">
-      <label>Seed</label><input id="mt_s${m.index}" class="mono" value="${esc(m.seed)}"><label>Class</label>${classBox(m.class, 'mt_c' + m.index)}</div>
-    <div class="row" style="margin-top:8px"><button class="btn primary" data-mt="${m.index}">Save</button><button class="btn" data-mtr="${m.index}">Random seed</button></div></div>`).join('') || '<p class="muted">No multi-tools.</p>';
+  await loadToolBuilder();          // fills the Kind list and the "put it on" target first
+  // The look -- shape and colours -- is changed in the builder below, where it can be previewed,
+  // so the card shows the seed but does not edit it blind; "Edit look" opens the builder on this
+  // tool. Only the name and class, which the builder does not touch, stay here.
+  $('#uTools').innerHTML = d.multitools.map(m => `<div class="card">${m.kind && m.seed
+      ? `<img class="thumb mtthumb" data-thumb="${esc(m.kind)}" data-seed="${esc(m.seed)}" alt="">` : ''}
+    <div class="row"><b>${esc(m.name || m.type)}</b>${m.active ? '<span class="badge hot">EQUIPPED</span>' : ''}
+    <span class="muted">${esc(m.type)}${m.large ? '<span title="The flag the save itself carries. Pistol and rifle above are measured off the model, so if the two ever disagree you can see both."> &middot; large</span>' : ''} &middot; ${m.slots} slots &middot; <code class="mono">${esc(m.seed)}</code></span></div>
+    <div class="form" style="margin-top:8px"><label>Name</label><input id="mt_n${m.index}" value="${esc(m.name)}" placeholder="(unnamed)"><label>Class</label>${classBox(m.class, 'mt_c' + m.index)}</div>
+    <div class="row" style="margin-top:8px"><button class="btn primary" data-mtlook="${m.index}" data-kind="${esc(m.kind || '')}" data-seed="${esc(m.seed)}" data-icon="wrench">Edit look</button>
+      <button class="btn" data-mt="${m.index}">Save name &amp; class</button></div></div>`).join('') || '<p class="muted">No multi-tools.</p>';
   $$('[data-mt]').forEach(b => b.onclick = () => { const i = b.dataset.mt;
-    extrasAct({action: 'multitool', index: +i, name: $('#mt_n' + i).value, seed: $('#mt_s' + i).value, class: $('#mt_c' + i).value}, 'Multi-tool saved.'); });
-  $$('[data-mtr]').forEach(b => b.onclick = () => { $('#mt_s' + b.dataset.mtr).value = randomSeed(); });
-  await loadToolBuilder();
+    extrasAct({action: 'multitool', index: +i, name: $('#mt_n' + i).value, class: $('#mt_c' + i).value}, 'Multi-tool saved.'); });
+  $$('[data-mtlook]').forEach(b => b.onclick = () => guard(() => mbEdit(+b.dataset.mtlook, b.dataset.kind, b.dataset.seed)));
+  $('#uTools').querySelectorAll('img[data-thumb]').forEach(img => {
+    if (!img.dataset.done) { img.dataset.done = '1'; thumbInto(img, img.dataset.thumb, img.dataset.seed); }
+  });
 }
 
 async function loadCompanions() {
@@ -253,6 +261,22 @@ function mbShowSeed(seed) {
   $('#mbUse').hidden = false;
   $('#mbStatus').textContent = `Showing seed ${seed}.`;
   guard(() => mbBreakdown(seed));
+}
+
+async function mbEdit(index, kind, seed) {
+  // Open the builder on one of your tools: its kind, its tool picked as the target, and its
+  // current seed shown, so changing the look is one place with a picture, not a blind box above.
+  const ship = $('#mbShip');
+  if (kind && [...ship.options].some(o => o.value === kind)) ship.value = kind;
+  if (seed) $('#mbSeed').value = seed;     // before mbTree, so a fixed-shape kind previews it too
+  await mbTree();
+  const tgt = $('#mbTarget');
+  if ([...tgt.options].some(o => o.value === String(index))) tgt.value = String(index);
+  if (seed) {
+    clearTimeout(MB.timer);                // mbTree queues an empty-parts preview; drop it
+    await mbShowSeed(seed);                // and show the tool's own seed instead
+  }
+  $('#mbBuild').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
 async function mbFind() {

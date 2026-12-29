@@ -35,6 +35,11 @@
   }`;
   const CLASS = {paint: {spec: .35}, secondary: {col: [.62, .6, .56], spec: .35}, metal: {col: [.52, .54, .58], spec: .8},
                  dark: {col: [.12, .12, .14], spec: .3},
+                 // The multi-tool trigger: a fixed red the game bakes in, not a seed colour.
+                 accent: {col: [.92, .15, .11], spec: .35},
+                 // Panel lines, insignia and numbers the game lays over the hull: drawn as a thin
+                 // darker overlay, nudged a hair toward the camera so the bodywork does not eat it.
+                 decal: {col: [.12, .13, .15], spec: .22, decal: true},
                  glass: {col: [.1, .16, .24], spec: 1.2, alpha: .45, blend: 'alpha'},
                  light: {col: [.45, .85, 1], emit: .85, spec: 0, alpha: .8, blend: 'add'},
                  glow: {col: [.5, .85, 1], emit: .9, spec: 0, alpha: .7, blend: 'add'}};
@@ -176,7 +181,12 @@
           if (tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); }
           gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0);
         };
-        for (const g of v.groups) if (!g.blend) draw(g);
+        for (const g of v.groups) if (!g.blend && !g.decal) draw(g);
+        // Decals share a plane with the hull, so pull them a hair toward the camera to win the
+        // depth test over the bodywork they sit on, then put the offset back.
+        gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -1);
+        for (const g of v.groups) if (!g.blend && g.decal) draw(g);
+        gl.disable(gl.POLYGON_OFFSET_FILL);
         gl.enable(gl.BLEND); gl.depthMask(false);
         for (const g of v.groups) if (g.blend === 'alpha') { gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); draw(g); }
         for (const g of v.groups) if (g.blend === 'add') { gl.blendFunc(gl.SRC_ALPHA, gl.ONE); draw(g); }
@@ -251,7 +261,8 @@
         if (g.tex) mapFor(g.tex);
         return {cls: g.class, tex: g.tex || '', vao, bufs, count: g.indices,
                 col: head.colours[g.class] || c.col || [.75, .75, .78],
-                emit: c.emit || 0, spec: c.spec ?? .4, alpha: c.alpha ?? 1, blend: c.blend || null};
+                emit: c.emit || 0, spec: c.spec ?? .4, alpha: c.alpha ?? 1, blend: c.blend || null,
+                decal: !!c.decal};
       });
       v.posable = !!head.posable;  // the HUD shows Fly/Land only when the ship has a deploy anim
       const pb = v.elId && document.getElementById('pose-' + v.elId);

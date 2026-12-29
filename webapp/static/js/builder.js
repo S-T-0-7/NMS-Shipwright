@@ -140,6 +140,51 @@ function showSnapHint() {
   el.textContent = B.snapped ? 'Snapped: ' + B.snapped : el.dataset.idle;
 }
 
+/* Every socket on the ship as a world transform, with where it sits. */
+function worldSockets(skip) {
+  const out = [];
+  B.modules.forEach((mod, i) => {
+    if (i === skip) return;
+    for (const s of B.snaps.get(mod.id) || []) {
+      const w = mat4.mul(mod.matrix, s.m);
+      out.push({kind: s.kind, io: s.io, w, o: [w[12], w[13], w[14]], mi: i});
+    }
+  });
+  return out;
+}
+/* A socket is taken when an opposite one of its kind already meets it, so two parts are joined
+   there; a free socket is one nothing is sitting on. */
+const socketTaken = (s, all) => all.some(t => t !== s && t.kind === s.kind && t.io !== s.io
+  && Math.hypot(t.o[0] - s.o[0], t.o[1] - s.o[1], t.o[2] - s.o[2]) < 0.4);
+
+/* Stand a just-added part on a free socket so it arrives joined to the ship rather than floating
+   out in front of it. The part the user has selected is tried first, so adding one part after
+   another grows the ship from where they are working. Returns false if nothing takes it -- the
+   first part on an empty ship, or a part whose sockets match none that are free. */
+function autoAttach(m) {
+  const mine = B.snaps.get(m.id);
+  if (!B.snapParts || !mine || !mine.length || !B.modules.length) return false;
+  const all = worldSockets(-1);
+  const free = all.filter(s => !socketTaken(s, all));
+  const sel = B.scene.selected;
+  free.sort((a, b) => (b.mi === sel) - (a.mi === sel));   // the selected module's sockets first
+  for (const s of mine) {
+    const inv = mat4.invRigid(s.m);
+    for (const t of free) {
+      if (t.kind !== s.kind || t.io === s.io) continue;    // opposite direction, same kind
+      const stood = mat4.mul(t.w, inv), p = [stood[12], stood[13], stood[14]];
+      if (B.modules.some(x => Math.hypot(x.position[0] - p[0], x.position[1] - p[1],
+        x.position[2] - p[2]) < 0.3)) continue;            // something already stands there
+      Object.assign(m, mat4.of(stood));
+      m.position = m.position.map(round); m.up = m.up.map(round); m.at = m.at.map(round);
+      setMatrix(m);
+      B.snapped = s.kind; showSnapHint();
+      return true;
+    }
+  }
+  return false;
+}
+
 /* ---- mirroring ---------------------------------------------------------------------------
 
    A corvette is built either side of its own centreline, which is x = 0 -- game X runs across
@@ -265,19 +310,45 @@ function renderPalette() {
   })).filter(g => g.parts.length);
   $('#bGroups').innerHTML = groups.map((g, i) => `<details class="bgroup"${text || i === 0 ? ' open' : ''}>
     <summary><span>${esc(g.label)}</span><span>${g.parts.length}</span></summary>
-    ${g.parts.map(p => `<button class="bpart" data-id="${esc(p.id)}">${esc(p.name)}<code>${esc(p.id)}</code></button>`).join('')}
+    ${g.parts.map(p => `<button class="bpart" data-id="${esc(p.id)}" data-name="${esc(p.name)}">${esc(p.name)}<code>${esc(p.id)}</code></button>`).join('')}
   </details>`).join('') || '<p class="bempty">Nothing matches.</p>';
-  document.querySelectorAll('.bpart').forEach(b => { b.onclick = () => addModule(b.dataset.id); });
+  document.querySelectorAll('.bpart').forEach(b => {
+    b.onclick = () => addModule(b.dataset.id);
+    b.onmouseenter = b.onfocus = () => previewPart(b.dataset.id, b.dataset.name);
+  });
+}
+
+/* A look at a part before it is added: the palette has only its name, so hovering a row draws
+   the actual piece in a small viewer. It is the same model the stage builds from, so what you
+   see here is what lands on the ship. */
+let previewViewer = null, previewTimer = null, previewId = null;
+function previewPart(id, name) {
+  if (id === previewId) return;
+  previewId = id;
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => {
+    const box = $('#bPreview');
+    box.hidden = false;
+    $('#bPreviewName').textContent = name || B.names[id] || id;
+    if (!previewViewer && window.ShipViewer) previewViewer = window.ShipViewer.mount($('#bPreviewView'));
+    previewViewer?.load('/api/corvette/part?id=' + encodeURIComponent(id)).catch(() => {
+      $('#bPreviewName').textContent = (name || id) + ' — nothing to draw';
+    });
+  }, 120);
 }
 
 /* A new module lands between the camera and the ship, where it can be seen and taken hold of.
    Dropping it at the origin would bury it inside the hull. */
 async function addModule(id) {
   if (!(await needPart(id))) { toast('Nothing in the game files draws ' + id, true); return; }
-  const d = B.scene.viewDir(), t = B.scene.target, k = B.scene.dist * .4;
   mark();
-  const fresh = {id, uid: nextUid++, position: [0, 0, 0], up: [0, 1, 0], at: [0, 0, 1]};
-  dropAt(setMatrix(fresh), [t[0] - d[0] * k, t[1] - d[1] * k, t[2] - d[2] * k], -1);
+  const fresh = setMatrix({id, uid: nextUid++, position: [0, 0, 0], up: [0, 1, 0], at: [0, 0, 1]});
+  // Arrive joined to the ship where there is a socket for it; otherwise land between the camera
+  // and the ship, where it can be seen and taken hold of -- the origin would bury it in the hull.
+  if (!autoAttach(fresh)) {
+    const d = B.scene.viewDir(), t = B.scene.target, k = B.scene.dist * .4;
+    dropAt(fresh, [t[0] - d[0] * k, t[1] - d[1] * k, t[2] - d[2] * k], -1);
+  }
   B.modules.push(fresh);
   B.scene.items = B.modules;
   B.scene.selected = B.modules.indexOf(fresh);

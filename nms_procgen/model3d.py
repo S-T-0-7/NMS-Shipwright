@@ -28,10 +28,14 @@ FORMAT = 5  # bump when the cached mesh format changes
 _LOCK = threading.Lock()
 
 # material file name -> how the viewer shades it
-# How the game itself classifies a material (cTkMaterialData.Class). Anything invisible in game
-# must stay invisible here, or it shows up as stray dark facets over the hull.
-MAT_SKIP = {12: "decal", 14: "mask", 23: "decal", 58: "reflection plane", 59: "shadow only",
-            70: "volume", 71: "volume"}
+# How the game itself classifies a material (cTkMaterialData.Class). The invisible helpers below
+# must stay invisible here, or they show up as stray facets over the hull.
+MAT_INVISIBLE = {58: "reflection plane", 59: "shadow only", 70: "volume", 71: "volume"}
+#  Decals and masks: the painted panel lines, insignia and numbers the game lays over the hull.
+#  They are small meshes sitting right on the surface, so the viewer draws them as a thin overlay
+#  (a touch of depth bias keeps them off the bodywork they share a plane with) rather than as
+#  bodywork of their own, which is what made them read as dark patches when they were first tried.
+MAT_DECAL = {12: "decal", 14: "mask", 23: "decal"}
 #  Lights, glows and holograms: added on top, never solid. 24 is the multi-tool's mode icons and
 #  its LED -- the little panel that lights up under your thumb -- which were being drawn as if
 #  they were painted bodywork. Neither 23 nor 24 appears on any ship: across every ship type the
@@ -55,7 +59,8 @@ MAT_JET = 2                        # an engine's jet flame, which the scene puts
 GUN_JOINTS = frozenset({"TURRENTROOT", "TURRETROOT", "TURRETJNT", "TURRETENDJNT",  # the game spells it TURRENTROOT
                         "HINGE1JNT", "HINGE2JNT", "HINGE3JNT"})
 MAT_GLASS = {62}                   # canopies, screens, refraction
-SKIP_SHADERS = ("PARTICLE", "DEFERREDDECAL")  # effects and decals the game draws over the hull
+SKIP_SHADER = "PARTICLE"           # effect sprites the game draws and we do not
+DECAL_SHADER = "DEFERREDDECAL"     # the hull-projected panel detail, now drawn as an overlay
 
 # ...and the name decides which colour a solid surface takes
 MAT_CLASSES = (("glass", re.compile(r"GLASS|CANOPY|WINDOW|SCREEN|COCKPITTRANS|TRANS_")),
@@ -75,12 +80,23 @@ TOOL_DIR = re.compile(r"[\\/]WEAPONS[\\/]MULTITOOL[\\/]")
 #  "Trim" is a misleading word here: MULTITOOLTRIM_MAT carries 97% of a tool's geometry, so it
 #  is the body, and GUNBASE_MAT is the small plate under it. They are the other way round from
 #  what their names suggest, which is worth measuring rather than reading.
+#  ALTTRIM and the tool's bare metal are the odd ones out. ALTTRIM reads TRIM, so the body rule
+#  below would paint it, but its texture draws BASE off the Rock palette, not Paint; the METAL
+#  materials (PRESTINEMETAL and the like) carry no Paint pick at all. Both are baked dark and the
+#  seed never reaches them -- they are the grip, the barrel and the dark frame, black on the real
+#  tool -- so they are caught as "dark" before the TRIM rule can claim them for the painted body.
+#  Only PRESTINE itself, which does draw off Paint, is left for the body.
+#  The trigger (MTTRIGGER_MAT, the SGRIP/PGRIP finger plate on both standard and starter tools)
+#  is the one part the game bakes a fixed red, not a seed colour -- its material carries no Paint
+#  pick, so left to the body rules it came out painted the body's orange. It gets its own class so
+#  the viewer can hold it at that red.
 TOOL_CLASSES = (("glass", re.compile(r"GLASS|SCREEN|TRANS_")),
                 ("light", re.compile(r"LIGHT|GLOW|EMIS|LASER|SCANLINE|SCROLLING")),
+                ("accent", re.compile(r"TRIGGER")),
+                ("dark", re.compile(r"ALTTRIM|METAL|RUBBER|DARK|BLACK|GRILL|VENT|UNDERCOAT|STRAP")),
                 ("paint", re.compile(r"TRIM|STAFF_MAT|TECHYHEAD|PRIMARY|BUIINNERTORSO|PETACCESSORY")),
                 ("secondary", re.compile(r"GUNBASE|MULTITOOLBASE|BASE_MAT|SECONDARY|TERTIARY")),
-                ("dark", re.compile(r"RUBBER|DARK|BLACK|GRILL|VENT|UNDERCOAT|STRAP")),
-                ("metal", re.compile(r"METALDETAIL|CHROME|PIPING|MECH")))
+                ("metal", re.compile(r"CHROME|PIPING|MECH")))
 
 
 def _classes_for(name: str):
@@ -110,7 +126,8 @@ def _hidden(typ, name, attrs) -> bool:
 
 
 LOD_SUFFIX = re.compile(r"LOD(\d)$", re.I)
-DECAL_NAMES = re.compile(r"DECAL|SHADOW|MASKMAT|DEPTHMASK")  # skipped when judging by name only
+DECAL_NAMES = re.compile(r"DECAL|MASKMAT")           # panel detail, drawn as an overlay
+HELPER_NAMES = re.compile(r"SHADOW|DEPTHMASK")       # invisible helpers, skipped
 EFFECTS = re.compile(r"[\\/]SHIELDS[\\/]|ENERGYSHIELD|SHIELDSPHERE|SHIELDIMPACT|PLAYERSHIELD"
                      r"|WARPBUBBLE|FORCEFIELD")  # effect-only shells; not the corvette shield generator
 
@@ -140,8 +157,10 @@ def name_class(material: str) -> str:
     """Colour group from the material's name alone (used when the material file cannot be trusted)."""
     full = material.replace("\\", "/").upper()
     name = os.path.basename(full)
-    if DECAL_NAMES.search(name):
+    if HELPER_NAMES.search(name):
         return "skip"
+    if DECAL_NAMES.search(name):
+        return "decal"
     for cls, rx in _classes_for(full):
         if rx.search(name):
             return "glow" if cls == "light" else cls
@@ -149,12 +168,17 @@ def name_class(material: str) -> str:
 
 
 def mat_class(material: str) -> str:
-    """How to draw a material: "skip", "glow", "glass", or the colour group of a solid surface."""
+    """How to draw a material: "skip", "decal", "glow", "glass", or a solid surface's colour group."""
     kind, shader = _material_class(material)
-    if any(x in shader.upper() for x in SKIP_SHADERS):
+    su = shader.upper()
+    if SKIP_SHADER in su:
         return "skip"
-    if kind in MAT_SKIP:
+    if DECAL_SHADER in su:
+        return "decal"
+    if kind in MAT_INVISIBLE:
         return "skip"
+    if kind in MAT_DECAL:
+        return "decal"
     if kind in MAT_GLOW:
         return "glow"
     if kind in MAT_GLASS:
@@ -536,7 +560,7 @@ def _scene_meshes(root, pose=None):
             walk(c, geometry, world, posed, depth)
     walk(scene[1], scene[0], np.eye(4), np.eye(4), 0)
     kept = [m for m in out if m[3] != "skip"]
-    if out and not [m for m in kept if m[3] not in ("glow", "glass")]:
+    if out and not [m for m in kept if m[3] not in ("glow", "glass", "decal")]:
         kept = [(g, h, w, name_class(c), q, f, x) for g, h, w, c, q, f, x in out
                 if name_class(c) != "skip"]
     return kept
@@ -624,7 +648,7 @@ def ship_meshes(seed, ship, parts=None, fill=True, pose=None, joints=frozenset()
     kept = [m for m in out if m[3] != "skip"]
     # Never hide the ship: if the material files say almost everything is invisible, they were
     # unreadable (a game update, or a half-finished copy), so fall back to the names alone.
-    solid = [m for m in kept if m[3] not in ("glow", "glass")]
+    solid = [m for m in kept if m[3] not in ("glow", "glass", "decal")]
     if not solid and out:
         kept = [(g, h, w, name_class(c), q, f, x) for g, h, w, c, q, f, x in out]
         kept = [m for m in kept if m[3] != "skip"]
@@ -695,7 +719,7 @@ def _picked_meshes(ship, chosen, pose=None, joints=frozenset(), collect=None):
         for m in best:
             out += m
     kept = [m for m in out if m[3] != "skip"]
-    if out and not [m for m in kept if m[3] not in ("glow", "glass")]:
+    if out and not [m for m in kept if m[3] not in ("glow", "glass", "decal")]:
         kept = [m for m in ((g, h, w, name_class(c), q, f, x) for g, h, w, c, q, f, x in out)
                 if m[3] != "skip"]
     return kept

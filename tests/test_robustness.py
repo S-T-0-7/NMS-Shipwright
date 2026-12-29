@@ -252,9 +252,38 @@ class ShipModels(unittest.TestCase):
         self.assertTrue(self._classes() & {"paint", "metal", "secondary"})
 
     def test_materials_that_all_claim_to_be_invisible_are_not_trusted(self):
-        for pretend in (12, 14, 59, 70):  # decal, mask, shadow-only, volume
+        for pretend in (58, 59, 70, 71):  # reflection plane, shadow-only, volume, volume
             self.m._material_class = lambda material, k=pretend: (k, "")
-            self.assertTrue(self._classes(), f"class {pretend} hid the whole ship")
+            drawn = {c for c in self._classes() if c not in ("glow", "glass", "decal")}
+            self.assertTrue(drawn, f"class {pretend} hid the whole ship")
+
+    def test_decals_and_masks_are_their_own_overlay_not_skipped(self):
+        """The panel lines, insignia and numbers the game projects onto the hull used to be
+        skipped; now each is a "decal" the viewer lays over the surface. The genuinely invisible
+        helpers (reflection planes, shadow-only, volumes) and particle effects stay out."""
+        for kind in (12, 14, 23):  # decal, mask, decal
+            self.m._material_class = lambda material, k=kind: (k, "")
+            self.assertEqual(self.m.mat_class("x"), "decal", f"class {kind} is not a decal")
+        self.m._material_class = lambda material: (0, "TkMaterialDeferredDecal")
+        self.assertEqual(self.m.mat_class("x"), "decal", "the decal shader is not a decal")
+        self.m._material_class = lambda material: (0, "TkMaterialParticle")
+        self.assertEqual(self.m.mat_class("x"), "skip", "a particle effect should be skipped")
+        for kind in (58, 59, 70, 71):  # reflection plane, shadow-only, volume, volume
+            self.m._material_class = lambda material, k=kind: (k, "")
+            self.assertEqual(self.m.mat_class("x"), "skip", f"class {kind} should stay skipped")
+        # and the name-only fallback tells a decal from an invisible helper the same way
+        self.assertEqual(self.m.name_class(r"X\FOO_DECAL.MATERIAL.MBIN"), "decal")
+        self.assertEqual(self.m.name_class(r"X\FOO_MASKMAT.MATERIAL.MBIN"), "decal")
+        self.assertEqual(self.m.name_class(r"X\FOO_SHADOW.MATERIAL.MBIN"), "skip")
+        self.assertEqual(self.m.name_class(r"X\FOO_DEPTHMASK.MATERIAL.MBIN"), "skip")
+
+    def test_a_ship_with_decals_draws_them(self):
+        """End to end on the real game files: a ship that carries decal materials comes out with
+        a decal group, so the overlay actually reaches the viewer."""
+        model = self.m.ship_model(0xDEADBEEF, "fighter")
+        classes = {k[0] if isinstance(k, tuple) else k for k in model["groups"]}
+        self.assertIn("decal", classes, "the fighter's decals never made it into the model")
+        self.assertTrue(classes & {"paint", "metal", "secondary"}, "lost the hull")
 
     def test_index_buffers_stay_inside_their_mesh(self):
         """The "16 bit indices" flag lies on some ships; a wrong width draws a black mess."""
