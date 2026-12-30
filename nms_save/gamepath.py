@@ -201,6 +201,41 @@ def _drives() -> list:
     return [f"{c}:\\" for c in "CDEFGHIJKLMNOPQRSTUVWXYZ" if os.path.isdir(f"{c}:\\")]
 
 
+def _gaming_root_folder(raw: bytes, drive: str) -> str:
+    """The games folder a drive's .GamingRoot marker points to, or "" if the blob is not one.
+
+    The Xbox app drops a .GamingRoot file at the root of every drive it installs Game Pass titles
+    to. It is a small blob: the tag "RGBX", a version word, then the folder on that drive it uses,
+    as a UTF-16 string. The default is XboxGames, but the user can pick another name -- which is the
+    custom spot (e.g. H:\\MS programs) that the fixed XboxGames/Games guesses miss.
+    """
+    if raw[:4] != b"RGBX":
+        return ""
+    try:
+        name = raw[8:].decode("utf-16-le", "ignore").split("\x00", 1)[0].strip()
+    except Exception:
+        return ""
+    if not name:
+        return ""
+    name = name.replace("/", "\\").rstrip("\\")
+    if os.path.splitdrive(name)[0] or name.startswith("\\"):
+        return name                       # already a full path, not a drive-relative name
+    return os.path.join(drive, name)
+
+
+def _gaming_roots(drives=None):
+    """Game Pass install folders on this PC, read from each drive's .GamingRoot marker."""
+    for drive in (drives if drives is not None else _drives()):
+        try:
+            with open(os.path.join(drive, ".GamingRoot"), "rb") as f:
+                raw = f.read(512)
+        except OSError:
+            continue
+        folder = _gaming_root_folder(raw, drive)
+        if folder:
+            yield folder
+
+
 def _reg(root, key, value):
     try:
         import winreg
@@ -265,6 +300,9 @@ def _candidates():
         except OSError:
             pass
     yield _reg(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Hello Games\No Man's Sky", "InstallDir")
+    # Game Pass on a custom drive/folder: the drive's .GamingRoot names where it actually went.
+    for gaming_root in _gaming_roots():
+        yield _child(_child(gaming_root, "No Man's Sky"), "Content")
     # Microsoft Store / Game Pass, and the usual manual spots
     for pattern in (os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "WindowsApps",
                                  "HelloGames.NoMansSky_*", "*"),

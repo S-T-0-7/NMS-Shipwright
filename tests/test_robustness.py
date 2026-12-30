@@ -2268,6 +2268,25 @@ class FolderPicker(unittest.TestCase):
         content = self._install(os.path.join(root, "Content"))
         self.assertEqual(content, self.gamepath.nearby_install(root))
 
+    def test_a_custom_game_pass_folder_is_read_from_the_drives_gaming_root(self):
+        """Game Pass can install to any folder; the drive's .GamingRoot names which one.
+
+        xbocpc's copy was at H:\\MS programs\\No Man's Sky\\Content, which the fixed XboxGames/Games
+        guesses never reach -- but H:\\.GamingRoot points at "MS programs", so reading it finds the
+        folder, and from there the install one level down in Content.
+        """
+        drive = self.tmp.name
+        blob = b"RGBX\x01\x00\x00\x00" + "MS programs".encode("utf-16-le") + b"\x00\x00"
+        self.assertEqual(os.path.join(drive, "MS programs"),
+                         self.gamepath._gaming_root_folder(blob, drive))
+        self.assertEqual("", self.gamepath._gaming_root_folder(b"not a marker", drive))
+        with open(os.path.join(drive, ".GamingRoot"), "wb") as f:
+            f.write(blob)
+        self.assertEqual([os.path.join(drive, "MS programs")],
+                         list(self.gamepath._gaming_roots([drive])))
+        game = self._install(os.path.join(drive, "MS programs", "No Man's Sky", "Content"))
+        self.assertEqual(game, self.gamepath.nearby_install(os.path.join(drive, "MS programs")))
+
     def test_picking_binaries_or_gamedata_still_finds_the_install(self):
         game = self._install(os.path.join(self.tmp.name, "No Man's Sky"))
         for inside in ("Binaries", "GAMEDATA"):
