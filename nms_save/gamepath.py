@@ -130,6 +130,32 @@ def _blocked_install(folder: str) -> str:
     return ""
 
 
+def _denied_message(blocked: str) -> str:
+    """What to tell the user when the game is found but Windows denies reading it.
+
+    The Game Pass / Microsoft Store copy lives under a folder whose ACL is tied to the app
+    package, not the user, so open() is refused. Taking ownership is NOT a safe fix: taking
+    ownership of Program Files\\WindowsApps is known to stop Game Pass games from launching, and
+    on these folders the Security tab's Edit is itself denied until you do, so the advice has to
+    steer clear of it. A Game Pass copy on another drive is locked the same way -- relocating it
+    does not help -- so where reading is denied we point at the Steam or GOG copy, which never is.
+    """
+    base = (f"No Man's Sky is in {blocked}, but Windows is blocking this app from reading it. "
+            "This is normal for the Microsoft Store / Game Pass copy, whose folder Windows locks "
+            "to the game itself, not your account. ")
+    if "WINDOWSAPPS" in blocked.upper():
+        return base + ("That copy is inside the protected Program Files\\WindowsApps folder, which "
+                       "cannot be opened up safely -- do not take ownership of WindowsApps, it is "
+                       "known to stop Game Pass games from launching. To use this tool, install No "
+                       "Man's Sky through Steam or GOG, which need no permission changes.")
+    return base + ("You can try giving your Windows account Read access to that folder -- right-"
+                   "click it > Properties > Security > Edit > Add, enter your user name, tick Read "
+                   "& execute, OK -- then point the tool at it again. If Edit is itself blocked, "
+                   "this copy is locked the same way the WindowsApps one is; do not take ownership "
+                   "of it (that can break Game Pass games), and use the Steam or GOG copy instead, "
+                   "which never needs this.")
+
+
 def save_dir(folder: str) -> str:
     """Remember the folder the user picked. Raises if it is not a usable game install."""
     folder = os.path.abspath(os.path.expandvars(os.path.expanduser(folder or "")))
@@ -138,12 +164,7 @@ def save_dir(folder: str) -> str:
     if found:
         folder = found
     elif blocked:
-        raise GamePathError(f"No Man's Sky is in {blocked}, but Windows is blocking this app from "
-                            "reading it. This is normal for the Microsoft Store / Game Pass copy, "
-                            "whose folder Windows owns. Give your Windows account Read access to "
-                            "that folder -- right-click it > Properties > Security > Edit, add your "
-                            "user with Read & execute -- then point the tool at it again. (The "
-                            "Steam and GOG copies never need this.)")
+        raise GamePathError(_denied_message(blocked))
     else:
         raise GamePathError(f"{folder} is not a No Man's Sky folder, and neither is anything just "
                             "inside or above it: a game folder has Binaries/NMS.exe and "
@@ -263,10 +284,25 @@ def find() -> str:
     return ""
 
 
+def _blocked_auto() -> str:
+    """An auto-detected install the game is in but Windows won't let this app read, or "".
+
+    Only reached when nothing readable was found, so it is cheap and keeps "found but blocked"
+    (a Game Pass copy in the usual XboxGames spot) from being reported as "not found".
+    """
+    for folder in _candidates():
+        if folder and game_access(folder) == "denied":
+            return os.path.abspath(folder)
+    return ""
+
+
 def require() -> str:
     folder = find()
-    if not folder:
-        where = "Binaries/NMS.exe" if not WINDOWS else "Binaries\\NMS.exe"
-        raise GamePathError("No Man's Sky was not found on this PC. Open Save > Game data and "
-                            f"choose the folder the game is installed in (the one with {where}).")
-    return folder
+    if folder:
+        return folder
+    blocked = _blocked_auto()
+    if blocked:
+        raise GamePathError(_denied_message(blocked))
+    where = "Binaries/NMS.exe" if not WINDOWS else "Binaries\\NMS.exe"
+    raise GamePathError("No Man's Sky was not found on this PC. Open Save > Game data and "
+                        f"choose the folder the game is installed in (the one with {where}).")
