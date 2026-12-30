@@ -47,6 +47,16 @@ def api_saves():
                     for s in locator.find_saves()])
 
 
+@bp.route("/api/saves/why")
+def api_saves_why():
+    """Why the save list is empty: where the tool looked and what it found there."""
+    try:
+        detail = locator.diagnose()
+    except Exception as e:  # a diagnostic must never itself blow up the page
+        detail = f"Could not inspect the save locations ({type(e).__name__}: {e})."
+    return jsonify({"detail": detail})
+
+
 def ship_list(readable):
     """The My Ships payload, from a save already open.
 

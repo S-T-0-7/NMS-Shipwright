@@ -295,6 +295,52 @@ def list_saves() -> list[dict]:
     return out
 
 
+def diagnose() -> str:
+    """A plain account of the Game Pass save store, for when no saves were found.
+
+    It lets a player tell apart "I have no Game Pass saves here" (expected on Steam/GOG, or
+    before the first in-game save), "the store is there but empty", and "the index would not
+    read" (a format change worth reporting) -- without running anything by hand.
+    """
+    base = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Packages")
+    if not glob(os.path.join(base, "HelloGames.NoMansSky_*")):
+        return ("No Microsoft Store / Game Pass copy is registered on this Windows account "
+                "(nothing under %LOCALAPPDATA%\\Packages\\HelloGames.NoMansSky_*). That is normal "
+                "for a Steam or GOG copy; if you play on Game Pass, sign in to Windows with the "
+                "account you play on.")
+    wgs_dirs = _wgs_dirs()
+    if not wgs_dirs:
+        return ("Found the Game Pass copy but no save store inside it yet (no "
+                "SystemAppData\\wgs folder). Launch No Man's Sky, make a save, then try again.")
+    lines = []
+    for wgs_dir in wgs_dirs:
+        try:
+            names = os.listdir(wgs_dir)
+        except OSError as e:
+            lines.append(f"  {wgs_dir}: Windows is blocking this app from reading it "
+                         f"({e.__class__.__name__}).")
+            continue
+        users = [n for n in names if n != "t" and "backup" not in n.lower()
+                 and os.path.exists(os.path.join(wgs_dir, n, INDEX_NAME))]
+        if not users:
+            lines.append(f"  {wgs_dir}: no save containers yet -- make a save in-game, then retry.")
+            continue
+        for u in users:
+            full = os.path.join(wgs_dir, u)
+            try:
+                with open(os.path.join(full, INDEX_NAME), "rb") as f:
+                    entries = _parse_index(f.read())
+            except (OSError, WgsError, struct.error) as e:
+                lines.append(f"  {full}: could not read the save index ({e.__class__.__name__}: "
+                             f"{e}) -- the Game Pass save format may have changed; this part of "
+                             "the tool needs updating.")
+                continue
+            saves = sorted(e.name for e in entries if _is_save_name(e.name))
+            tail = " -- " + ", ".join(saves) + "." if saves else " (no save.hg entries)."
+            lines.append(f"  {full}: {len(saves)} save(s){tail}")
+    return "Game Pass save store:\n" + "\n".join(lines)
+
+
 # ------------------------------------------------------------------- backups
 
 def _backup_dir(handle: str) -> str:

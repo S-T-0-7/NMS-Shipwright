@@ -2,7 +2,15 @@
 /* `have` is a list an endpoint already handed back, so a write does not send the page off to
    read the save a second time for something it was just told. */
 async function loadShips(have) {
-  if (!S.path) { $('#shipList').innerHTML = '<p class="muted">No save files found.</p>'; return; }
+  if (!S.path) {
+    $('#shipList').innerHTML = '<p class="muted">No save files found.</p>';
+    try {
+      const d = await api('/api/saves/why');
+      if (d && d.detail) $('#shipList').innerHTML =
+        `<p class="muted">No save files found.</p><pre class="muted diag">${esc(d.detail)}</pre>`;
+    } catch (e) { /* leave the plain message */ }
+    return;
+  }
   const res = have || await api('/api/ships?path=' + encodeURIComponent(S.path));
   S.ships = res.ships; S.empty = res.empty;
   $('#newShip').disabled = !S.ships.length; $('#newShip').title = S.empty.length ? `Empty slots: ${S.empty.join(', ')}` : 'No empty slots -- you can replace a ship instead';

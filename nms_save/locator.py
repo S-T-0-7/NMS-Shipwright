@@ -86,3 +86,23 @@ def find_saves(root: str | None = None) -> list[SaveFile]:
 
     results.sort(key=lambda s: s.mtime, reverse=True)
     return results
+
+
+def diagnose() -> str:
+    """Where saves were looked for and what was there -- shown when find_saves() comes back empty.
+
+    So a player can tell an empty save folder from one the tool cannot see or read, instead of
+    staring at a bare "No save files found".
+    """
+    lines = []
+    roots = save_roots()
+    if roots:
+        for base in roots:
+            hits = glob(os.path.join(base, "*", "save*.hg"))
+            lines.append(f"{base}: {len(hits)} Steam/GOG save file(s).")
+    elif WINDOWS:
+        lines.append(f"{DEFAULT_ROOT}: no Steam/GOG save folder here.")
+    if WINDOWS:
+        from nms_save import wgs
+        lines.append(wgs.diagnose())
+    return "\n".join(lines) or "No save locations were found for this operating system."
