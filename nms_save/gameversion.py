@@ -33,9 +33,9 @@ def build_id() -> dict:
         raise GameDataError("No Man's Sky was not found on this PC. Open Save > Game data and choose "
                            "the folder the game is installed in.") from e
     paks = 0
-    try:
+    try:  # banks() raises (not just OSError) when the store copy denies reads -- then exe stat is all we have
         paks = sum(1 for f in os.scandir(banks()) if f.name.lower().endswith(".pak"))
-    except OSError:
+    except Exception:
         pass
     return {"exe": [st.st_size, int(st.st_mtime)], "paks": paks}
 
@@ -55,11 +55,14 @@ def check() -> dict:
     Returns {"build", "changed", "first_run"}. Cached per process: call refresh() to force it.
     """
     now, old = build_id(), stored_id()
-    changed = old is not None and old != now
+    # The exe's size+date is the build; the pak count is only a secondary signal and reads as 0 when
+    # a store copy denies reads, so keying "changed" on the exe keeps a denied launch from wrongly
+    # wiping caches that still fit the installed build.
+    changed = old is not None and old.get("exe") != now.get("exe")
     if changed:
         for name in DERIVED:
             shutil.rmtree(os.path.join(CACHE, name), ignore_errors=True)
-    if old != now:
+    if old is None or changed:
         os.makedirs(CACHE, exist_ok=True)
         tmp = BUILD_FILE + ".tmp"
         with open(tmp, "w") as f:

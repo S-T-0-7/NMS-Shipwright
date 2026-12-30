@@ -2334,6 +2334,78 @@ class FolderPicker(unittest.TestCase):
         self.assertIn("C:" + os.sep, self.gamepath._drives())
 
 
+class AStoreCopyKeepsWorkingAfterTheAclReverts(unittest.TestCase):
+    """Game Pass denies reads at some later launch, but os.stat still works. A copy of the exe and
+    the already-extracted archive files, kept while access was granted, stand in for the install as
+    long as the build (the exe's size+date, by stat) has not changed."""
+
+    def _stamp_name(self, dest, patterns):
+        import hashlib
+        h = hashlib.sha1("|".join(patterns).encode()).hexdigest()[:12]
+        return os.path.join(dest, "_stamp_%s.json" % h)
+
+    def setUp(self):
+        import hashlib  # noqa: F401 -- used via _stamp_name
+        self.tmp = tempfile.TemporaryDirectory()
+        from nms_save import gamepath, gamefiles
+        self.gamepath, self.gamefiles = gamepath, gamefiles
+        self.install = os.path.join(self.tmp.name, "XboxGames", "No Man's Sky", "Content")
+        os.makedirs(os.path.join(self.install, "Binaries"))
+        os.makedirs(os.path.join(self.install, "GAMEDATA", "PCBANKS"))
+        with open(os.path.join(self.install, "Binaries", "NMS.exe"), "wb") as f:
+            f.write(b"MZ" + b"\0" * 4000)
+        open(os.path.join(self.install, "GAMEDATA", "PCBANKS", "NMSARC.fake.pak"), "wb").close()
+        self.cache = os.path.join(self.tmp.name, "cache")
+        os.makedirs(self.cache)
+        self._cache0, gamefiles.CACHE = gamefiles.CACHE, self.cache
+        self._env0 = os.environ.get("NMS_DIR")
+        os.environ["NMS_DIR"] = self.install
+        gamepath.find.cache_clear()
+        gamefiles.forget()
+
+    def tearDown(self):
+        self.gamefiles.CACHE = self._cache0
+        if self._env0 is None:
+            os.environ.pop("NMS_DIR", None)
+        else:
+            os.environ["NMS_DIR"] = self._env0
+        self.gamepath.find.cache_clear()
+        self.gamefiles.forget()
+        self.tmp.cleanup()
+
+    def _deny(self):
+        self.gamepath._can_read = lambda path: False
+        self.gamepath.find.cache_clear()
+        self.gamefiles.forget()
+
+    def test_the_cache_stands_in_while_reads_are_denied_then_stops_when_the_build_moves(self):
+        gp, gf = self.gamepath, self.gamefiles
+        self.assertTrue(gp.is_store_copy(gp.find()))
+        self.assertEqual(gf.cached_exe(), gf.mirror_exe())   # mirror the exe while readable
+        self.assertTrue(gf.mirror_ok())
+        # Stand in for a prior successful extraction: a dest with a stamped file in it.
+        dest = os.path.join(self.cache, "tables")
+        os.makedirs(dest)
+        patterns = ["*fake*"]
+        open(os.path.join(dest, "fake.table"), "wb").close()
+        with open(self._stamp_name(dest, patterns), "w") as f:
+            json.dump({"stamp": "x", "files": ["fake.table"], "missing": []}, f)
+
+        original = gp._can_read
+        try:
+            self._deny()
+            self.assertRaises(gp.GamePathError, gf.banks)        # the install is now unreadable
+            self.assertEqual(dest, gf.extract(dest, patterns, "NMSARC.fake.pak"))  # served from cache
+            # A game update (the exe's date moves) retires the cache -- it may no longer fit.
+            gf.forget()
+            st = os.stat(os.path.join(self.install, "Binaries", "NMS.exe"))
+            os.utime(os.path.join(self.install, "Binaries", "NMS.exe"), (st.st_mtime + 500, st.st_mtime + 500))
+            self.assertFalse(gf.mirror_ok())
+            self.assertRaises(gp.GamePathError, lambda: gf.extract(dest, patterns, "NMSARC.fake.pak"))
+        finally:
+            gp._can_read = original
+
+
 class GamePassSaves(unittest.TestCase):
     """The Xbox / Game Pass WGS container store, built to spec and driven end to end.
 

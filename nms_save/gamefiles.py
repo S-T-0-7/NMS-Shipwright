@@ -4,6 +4,7 @@ from __future__ import annotations
 import glob
 import hashlib
 import json
+import shutil
 import threading
 import os
 import struct
@@ -14,6 +15,85 @@ from . import gamepath
 def banks() -> str:
     """The game's PCBANKS folder on this PC."""
     return os.path.join(gamepath.require(), "GAMEDATA", "PCBANKS")
+
+
+# ---- keeping the game readable after the Game Pass ACL reverts ------------------------------
+# The Microsoft Store / Game Pass copy can start denying reads at any launch (its folder is owned
+# by the app package, not the user). os.stat() still works there, so the installed build can still
+# be told apart; the files themselves cannot be opened. So while access is granted we keep a copy
+# of NMS.exe in the cache and leave the extracted archive files where they are, and when reads are
+# later denied we serve those instead -- but only while the build has not changed (the exe's size
+# and date, by stat, must still match the copy we kept).
+
+def cached_exe() -> str:
+    """Where the mirrored copy of NMS.exe lives (made only for store copies)."""
+    return os.path.join(CACHE, "NMS.exe")
+
+
+def _exe_stat(path: str):
+    try:
+        st = os.stat(path)          # stat works even under the Game Pass ACL that blocks open()
+        return [st.st_size, int(st.st_mtime)]
+    except OSError:
+        return None
+
+
+def _live_exe() -> str:
+    folder = gamepath.located()
+    return os.path.join(folder, "Binaries", "NMS.exe") if folder else ""
+
+
+def mirror_ok() -> bool:
+    """True if the cached NMS.exe is present and still matches the installed build (by stat)."""
+    want = _exe_stat(_live_exe())
+    if not want or not os.path.exists(cached_exe()):
+        return False
+    try:
+        with open(cached_exe() + ".json") as f:
+            return json.load(f) == want
+    except (OSError, ValueError):
+        return False
+
+
+def mirror_exe() -> str:
+    """Keep a readable copy of NMS.exe in the cache for a store copy, so its reflection data still
+    loads once the live install becomes unreadable. Copies only when the build changed; returns the
+    mirror path, or "" if it was not made (not a store copy, unreadable, or the copy failed)."""
+    live = _live_exe()
+    want = _exe_stat(live)
+    if not want or not gamepath.is_store_copy(gamepath.located()):
+        return ""
+    if mirror_ok():
+        return cached_exe()
+    try:
+        os.makedirs(CACHE, exist_ok=True)
+        tmp = cached_exe() + ".part"
+        shutil.copyfile(live, tmp)          # opens the live exe: only reached while reads are allowed
+        os.replace(tmp, cached_exe())
+        tmp = cached_exe() + ".json.part"
+        with open(tmp, "w") as f:
+            json.dump(want, f)
+        os.replace(tmp, cached_exe() + ".json")
+        return cached_exe()
+    except OSError:
+        return ""
+
+
+def _cache_serves(dest: str, stamp_file: str) -> bool:
+    """Whether the cache in `dest` may stand in for the archives when reads are denied.
+
+    Safe only if the build has not changed since the cache was filled: the exe mirror must still
+    match the live exe by stat, and this pattern-set's stamped files must be present on disk.
+    """
+    if not mirror_ok():
+        return False
+    try:
+        with open(stamp_file) as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        return False
+    files = old.get("files") or []
+    return all(os.path.exists(os.path.join(dest, f)) for f in files[-1:])
 
 
 def __getattr__(name):  # BANKS stays as a name, but is looked up when used
@@ -74,7 +154,14 @@ def _extract_checked(dest, patterns, first_pak, keep_dirs=False):
     """extract, without the memo: see whether this folder is up to date and fill it if not."""
     patterns = list(patterns)
     stamp_file = os.path.join(dest, "_stamp_%s.json" % hashlib.sha1("|".join(patterns).encode()).hexdigest()[:12])
-    pcbanks = banks()
+    try:
+        pcbanks = banks()
+    except gamepath.GamePathError:
+        # The install is unreadable (the Game Pass ACL). If a cache from when it was readable still
+        # fits the current build, serve that; otherwise there is nothing to do but report the block.
+        if _cache_serves(dest, stamp_file):
+            return dest
+        raise
     preferred = os.path.join(pcbanks, first_pak)
     paks = sorted(glob.glob(os.path.join(pcbanks, "*.pak")))
     if not paks:

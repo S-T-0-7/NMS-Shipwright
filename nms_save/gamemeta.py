@@ -25,7 +25,9 @@ def nms_dir() -> str:
 
 
 def exe_path() -> str:
-    return os.path.join(nms_dir() or "", "Binaries", "NMS.exe")
+    # located(), not find(): the path is wanted even for a read-denied store copy, so the build can
+    # be stat'd and the exe mirrored. Reading it is attempted separately and falls back to the mirror.
+    return os.path.join(gamepath.located() or "", "Binaries", "NMS.exe")
 
 
 def __getattr__(name):  # NMS_DIR and EXE stay as names, but are looked up when used
@@ -144,9 +146,16 @@ class ExeMeta:
 
 @functools.lru_cache(maxsize=1)
 def exe_meta():
-    exe = exe_path()
-    if not nms_dir():
-        raise MetaError(PICK_HINT)
-    if not os.path.exists(exe):
-        raise MetaError(f"NMS.exe not found at {exe}. " + PICK_HINT)
-    return ExeMeta(exe)
+    from . import gamefiles
+    if nms_dir():                     # a readable install: read it live and refresh the store mirror
+        exe = exe_path()
+        if not os.path.exists(exe):
+            raise MetaError(f"NMS.exe not found at {exe}. " + PICK_HINT)
+        gamefiles.mirror_exe()
+        return ExeMeta(exe)
+    if gamefiles.mirror_ok():         # unreadable now (Game Pass ACL), but we kept a copy that fits
+        return ExeMeta(gamefiles.cached_exe())
+    blocked = gamepath.located()      # found but blocked, and no usable mirror
+    if blocked:
+        raise MetaError(gamepath._denied_message(blocked))
+    raise MetaError(PICK_HINT)

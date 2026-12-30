@@ -334,6 +334,34 @@ def _blocked_auto() -> str:
     return ""
 
 
+def is_store_copy(folder: str) -> bool:
+    """True if `folder` is a Microsoft Store / Game Pass install -- the kind Windows can lock.
+
+    These are the only copies worth mirroring the exe for; Steam and GOG are always readable, so
+    they are spared the extra 90 MB. A copy is a store one if it sits under WindowsApps or an
+    XboxGames folder, or under a games root some drive's .GamingRoot points at (a custom location).
+    """
+    if not folder:
+        return False
+    norm = os.path.normcase(os.path.abspath(folder))
+    if "windowsapps" in norm or (os.sep + "xboxgames" + os.sep) in norm + os.sep:
+        return True
+    for root in _gaming_roots():
+        if norm.startswith(os.path.normcase(os.path.abspath(root)) + os.sep):
+            return True
+    return False
+
+
+def located() -> str:
+    """The install dir if we can point at it at all -- readable *or* read-denied -- else "".
+
+    find() only returns a readable install; this also returns a Game Pass copy whose files Windows
+    blocks, because os.stat() still works there. That lets the build be checked and the exe mirrored
+    from a copy made while access was granted, so the tool keeps working after the ACL reverts.
+    """
+    return find() or _blocked_auto()
+
+
 def require() -> str:
     folder = find()
     if folder:
