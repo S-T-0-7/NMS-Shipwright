@@ -147,15 +147,7 @@ class ExeMeta:
 @functools.lru_cache(maxsize=1)
 def exe_meta():
     from . import gamefiles
-    if nms_dir():                     # a readable install: read it live and refresh the store mirror
-        exe = exe_path()
-        if not os.path.exists(exe):
-            raise MetaError(f"NMS.exe not found at {exe}. " + PICK_HINT)
-        gamefiles.mirror_exe()
-        return ExeMeta(exe)
-    if gamefiles.mirror_ok():         # unreadable now (Game Pass ACL), but we kept a copy that fits
-        return ExeMeta(gamefiles.cached_exe())
-    blocked = gamepath.located()      # found but blocked, and no usable mirror
-    if blocked:
-        raise MetaError(gamepath._denied_message(blocked))
-    raise MetaError(PICK_HINT)
+    try:
+        return ExeMeta(gamefiles.readable_exe())   # live if it reads, else the kept mirror
+    except gamepath.GamePathError as e:
+        raise MetaError(str(e)) from e

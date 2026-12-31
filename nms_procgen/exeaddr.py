@@ -299,8 +299,12 @@ def _find_all(path):
 
 
 def resolve(path: str | None = None) -> dict:
-    path = path or os.path.join(gamepath.require(), 'Binaries', 'NMS.exe')
-    st = os.stat(path)
+    from nms_save import gamefiles
+    if path is None:
+        path = gamefiles.readable_exe()          # live, or the kept mirror that matches this build
+        st = os.stat(gamefiles._live_exe())      # key on the installed build, not the mirror copy's stat
+    else:
+        st = os.stat(path)
     key = f"{st.st_size}-{int(st.st_mtime)}"
     try:
         with open(CACHE_FILE) as f:

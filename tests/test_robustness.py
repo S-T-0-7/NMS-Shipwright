@@ -2429,6 +2429,43 @@ class AStoreCopyKeepsWorkingAfterTheAclReverts(unittest.TestCase):
         finally:
             gp._can_read = original
 
+    def test_every_exe_reader_gets_the_live_exe_while_it_reads_and_the_mirror_when_it_does_not(self):
+        """One resolver feeds colours/textures/3D (exe_meta), system gen (exeaddr, emu): live when it
+        reads, the kept copy when the ACL blocks it, and a clear error once the build has moved."""
+        gp, gf = self.gamepath, self.gamefiles
+        live = os.path.join(self.install, "Binaries", "NMS.exe")
+        self.assertEqual(live, gf.readable_exe())            # readable: the live exe itself
+        original = gp._can_read
+        try:
+            self._deny()
+            self.assertEqual(gf.cached_exe(), gf.readable_exe())   # locked: the mirror that still fits
+            st = os.stat(live)
+            os.utime(live, (st.st_mtime + 500, st.st_mtime + 500))  # a game update moved the build
+            self.assertFalse(gf.mirror_ok())
+            with self.assertRaises(gp.GamePathError) as caught:
+                gf.readable_exe()
+            self.assertIn("blocking", str(caught.exception))
+        finally:
+            gp._can_read = original
+
+    def test_exe_meta_reports_a_locked_exe_as_a_metadata_error_not_a_crash(self):
+        """With no readable exe and no mirror, the reflection reader must raise its own MetaError
+        carrying the install-blocked advice, not a raw OSError."""
+        from nms_save import gamemeta
+        gp, gf = self.gamepath, self.gamefiles
+        for name in os.listdir(gf.CACHE):
+            os.remove(os.path.join(gf.CACHE, name))         # no mirror kept
+        original = gp._can_read
+        try:
+            self._deny()
+            gamemeta.exe_meta.cache_clear()
+            with self.assertRaises(gamemeta.MetaError) as caught:
+                gamemeta.exe_meta()
+            self.assertIn("blocking", str(caught.exception))
+        finally:
+            gp._can_read = original
+            gamemeta.exe_meta.cache_clear()
+
 
 class GamePassSaves(unittest.TestCase):
     """The Xbox / Game Pass WGS container store, built to spec and driven end to end.

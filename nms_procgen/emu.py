@@ -15,13 +15,19 @@ from unicorn import x86_const as X
 from nms_save import gamepath
 
 
+def _exe() -> str:
+    """The exe to run: live if readable, else the mirror kept for this build (see gamefiles.readable_exe)."""
+    from nms_save import gamefiles
+    return gamefiles.readable_exe()
+
+
 def __getattr__(name):  # looked up when used, so the game folder can be chosen in the app
     if name == "NMS_DIR":
-        return gamepath.require()
+        return gamepath.require_data()                  # the folder holding the archives
     if name == "EXE":
-        return os.path.join(gamepath.require(), "Binaries", "NMS.exe")
+        return _exe()
     if name == "GLOBALS_PAK":
-        return os.path.join(gamepath.require(), "GAMEDATA", "PCBANKS", "NMSARC.globals.pak")
+        return os.path.join(gamepath.require_data(), "GAMEDATA", "PCBANKS", "NMSARC.globals.pak")
     raise AttributeError(name)
 
 
@@ -84,7 +90,7 @@ def _fresh(dest, pak):
 
 def extract_metadata(dest: str = os.path.join(CACHE, "metadata")) -> str:
     """Copy the biome tables the planet generator uses out of the game's archives (once per version)."""
-    banks = os.path.join(gamepath.require(), "GAMEDATA", "PCBANKS")
+    banks = os.path.join(gamepath.require_data(), "GAMEDATA", "PCBANKS")
     if _fresh(dest, os.path.join(banks, "NMSARC.Precache.pak")) and             all(os.path.exists(os.path.join(dest, f)) for f in METADATA_FILES):
         return dest
     from hgpaktool import HGPAKFile
@@ -106,7 +112,7 @@ def extract_metadata(dest: str = os.path.join(CACHE, "metadata")) -> str:
 
 def extract_globals(dest: str = os.path.join(CACHE, "globals")) -> str:
     """Copy *.global.mbin out of the game's globals archive (once per version)."""
-    pak = os.path.join(gamepath.require(), "GAMEDATA", "PCBANKS", "NMSARC.globals.pak")
+    pak = os.path.join(gamepath.require_data(), "GAMEDATA", "PCBANKS", "NMSARC.globals.pak")
     if _fresh(dest, pak) and glob.glob(os.path.join(dest, "*.global.mbin")):
         return dest
     from hgpaktool import HGPAKFile
@@ -120,7 +126,7 @@ def extract_globals(dest: str = os.path.join(CACHE, "globals")) -> str:
 class Emu:
     def __init__(self, exe: str | None = None, globals_dir: str | None = None):
         import pefile
-        exe = exe or os.path.join(gamepath.require(), "Binaries", "NMS.exe")
+        exe = exe or _exe()
         data = open(exe, "rb").read()
         pe = pefile.PE(data=data, fast_load=True)
         pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"],

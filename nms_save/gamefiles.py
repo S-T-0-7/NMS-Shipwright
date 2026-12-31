@@ -84,6 +84,27 @@ def mirror_exe() -> str:
         return ""
 
 
+def readable_exe() -> str:
+    """The NMS.exe this process can open, for every feature that needs the exe's code or reflection.
+
+    Order: the live install if it reads (refreshing the mirror while it does); otherwise the kept
+    mirror, but only if it still matches the installed build; otherwise raise GamePathError so the
+    caller shows the clear "install is locked" or "not found" message.
+    """
+    live = _live_exe()
+    if live and os.path.exists(live) and gamepath._can_read(live):
+        mirror_exe()
+        return live
+    if mirror_ok():
+        return cached_exe()
+    folder = gamepath.located()
+    if folder:
+        raise gamepath.GamePathError(gamepath._denied_message(folder))
+    raise gamepath.GamePathError("No Man's Sky was not found on this PC. Open Save > Game data and "
+                                 "choose the folder the game is installed in (the one with "
+                                 "Binaries\\NMS.exe).")
+
+
 def _cache_serves(dest: str, stamp_file: str) -> bool:
     """Whether the cache in `dest` may stand in for the archives when reads are denied.
 
