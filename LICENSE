@@ -22,7 +22,7 @@ SOFTWARE.
 
 ---
 
-This software is not affiliated with, endorsed by or connected to Hello Games.
-No Man's Sky is a trademark of Hello Games. No game files are included in this
-repository or in the released application; everything the app needs is read
-from the user's own installed copy of the game at runtime.
+This project isn't affiliated with Hello Games in any way, and they haven't
+endorsed it. No Man's Sky is their trademark, not mine. No game files ship with
+this repo or the built app -- it reads whatever it needs from your own copy of
+the game when you run it.
