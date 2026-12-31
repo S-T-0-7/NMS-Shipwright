@@ -2333,6 +2333,30 @@ class FolderPicker(unittest.TestCase):
             self.assertTrue(os.path.isdir(drive), drive)
         self.assertIn("C:" + os.sep, self.gamepath._drives())
 
+    def test_data_still_resolves_when_only_the_store_exe_is_locked(self):
+        """The Game Pass exe is encrypted and read-locked while the archives beside it are not, so a
+        copy can be denied for the exe-driven features (colours, 3D, system) yet fine for reading
+        parts out of the paks. require_data must open it even though require (which needs the exe)
+        refuses -- that split is what lets a store user build ships and read seeds."""
+        game = self._install(os.path.join(self.tmp.name, "XboxGames", "No Man's Sky", "Content"))
+        with open(os.path.join(game, "GAMEDATA", "PCBANKS", "NMSARC.test.pak"), "wb") as f:
+            f.write(b"pak")
+        read, cand = self.gamepath._can_read, self.gamepath._candidates
+        self.gamepath._can_read = lambda p: False if p.lower().endswith("nms.exe") else read(p)
+        self.gamepath._candidates = lambda: iter([game])
+        self.gamepath.find.cache_clear()
+        try:
+            self.assertEqual("denied", self.gamepath.game_access(game))   # the exe
+            self.assertEqual("ok", self.gamepath.data_access(game))       # the paks
+            self.assertEqual("", self.gamepath.find())                    # exe-gated: nothing readable
+            self.assertEqual(os.path.abspath(game), self.gamepath.find_data())
+            self.assertEqual(os.path.abspath(game), self.gamepath.require_data())
+            with self.assertRaises(self.gamepath.GamePathError):
+                self.gamepath.require()
+        finally:
+            self.gamepath._can_read, self.gamepath._candidates = read, cand
+            self.gamepath.find.cache_clear()
+
 
 class AStoreCopyKeepsWorkingAfterTheAclReverts(unittest.TestCase):
     """Game Pass denies reads at some later launch, but os.stat still works. A copy of the exe and

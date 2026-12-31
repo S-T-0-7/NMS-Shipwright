@@ -76,6 +76,32 @@ def game_access(folder: str) -> str:
     return "ok"
 
 
+def data_access(folder: str) -> str:
+    """Like game_access, but asks only whether the PCBANKS *archives* are readable -- the data the
+    generator needs to build a ship and read back its seed.
+
+    On a Microsoft Store / Game Pass copy the main executable is encrypted and read-locked while the
+    archive files beside it are not, so a copy can be useless for the exe-driven features (colours,
+    textures, 3D models, system gen) yet perfectly able to read parts out of the paks. "ok" means a
+    .pak here opened; "denied" means the archives are present but Windows refused them; "no" means
+    this is not an install.
+    """
+    if not folder:
+        return "no"
+    nms = _child(_child(folder, "Binaries"), "NMS.exe")
+    banks = _child(_child(folder, "GAMEDATA"), "PCBANKS")
+    if not (os.path.exists(nms) and os.path.isdir(banks)):  # stat works even under the store ACL
+        return "no"
+    try:
+        with os.scandir(banks) as it:
+            pak = next((e.path for e in it if e.name.lower().endswith(".pak")), None)
+    except OSError:
+        return "denied"
+    if pak is None:
+        return "no"             # a PCBANKS with no archives is not a usable install
+    return "ok" if _can_read(pak) else "denied"
+
+
 def looks_like_game(folder: str) -> bool:
     """True if `folder` is a No Man's Sky install this tool can actually read."""
     return game_access(folder) == "ok"
@@ -322,6 +348,22 @@ def find() -> str:
     return ""
 
 
+def find_data() -> str:
+    """The game folder whose PCBANKS archives this app can read, or "".
+
+    A superset of find(): it also accepts a Game Pass copy whose data is readable even though its
+    encrypted exe is not, so the generator can still read parts and seeds from it. Not cached -- the
+    expensive half (find) is, and the extra sweep only runs on a copy with an unreadable exe.
+    """
+    direct = find()
+    if direct:
+        return direct
+    for folder in _candidates():
+        if data_access(folder) == "ok":
+            return os.path.abspath(folder)
+    return ""
+
+
 def _blocked_auto() -> str:
     """An auto-detected install the game is in but Windows won't let this app read, or "".
 
@@ -364,6 +406,24 @@ def located() -> str:
 
 def require() -> str:
     folder = find()
+    if folder:
+        return folder
+    blocked = _blocked_auto()
+    if blocked:
+        raise GamePathError(_denied_message(blocked))
+    where = "Binaries/NMS.exe" if not WINDOWS else "Binaries\\NMS.exe"
+    raise GamePathError("No Man's Sky was not found on this PC. Open Save > Game data and "
+                        f"choose the folder the game is installed in (the one with {where}).")
+
+
+def require_data() -> str:
+    """Like require(), but needs only the PCBANKS archives readable, not NMS.exe.
+
+    The generator reads parts out of the paks and never touches the (often locked, encrypted) store
+    executable, so this lets a Game Pass copy build ships and read seeds while the exe-driven
+    features stay blocked with their own clear message.
+    """
+    folder = find_data()
     if folder:
         return folder
     blocked = _blocked_auto()

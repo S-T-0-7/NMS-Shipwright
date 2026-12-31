@@ -208,7 +208,8 @@ async function request(url, opts) {
   if (!r.ok || (data && data.ok === false)) {
     const err = new Error((data && data.error) || `${r.status} ${r.statusText}`);
     err.status = r.status;
-    if (data && data.hint) { err.hint = data.hint; err.gameData = true; }
+    if (data && data.game_data) err.gameData = true;
+    if (data && data.hint) err.hint = data.hint;
     throw err;
   }
   return data;
@@ -220,8 +221,13 @@ function toast(msg, err) {
 }
 async function guard(fn) {
   try { return await fn(); } catch (e) {
-    toast(e.hint ? `${e.message}\n${e.hint}` : e.message, true);
-    if (e.gameData || e.status === 409) showBanner(e.message + (e.status === 409 ? ' Nothing was saved.' : ''), true);
+    // Game-data / "game is running" problems get the one persistent banner (with any hint folded
+    // in); everything else is a transient toast. One place, never both, so nothing shows twice.
+    if (e.gameData || e.status === 409) {
+      showBanner(e.message + (e.hint ? ' ' + e.hint : '') + (e.status === 409 ? ' Nothing was saved.' : ''), true);
+    } else {
+      toast(e.message, true);
+    }
   }
 }
 

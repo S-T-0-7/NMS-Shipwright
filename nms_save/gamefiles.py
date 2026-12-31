@@ -13,8 +13,13 @@ from . import gamepath
 
 
 def banks() -> str:
-    """The game's PCBANKS folder on this PC."""
-    return os.path.join(gamepath.require(), "GAMEDATA", "PCBANKS")
+    """The game's PCBANKS folder on this PC.
+
+    Resolved through require_data, not require: reading the archives needs the data readable, not the
+    (often locked, encrypted) store exe -- so the generator can read parts out of a Game Pass copy
+    whose exe it can never open.
+    """
+    return os.path.join(gamepath.require_data(), "GAMEDATA", "PCBANKS")
 
 
 # ---- keeping the game readable after the Game Pass ACL reverts ------------------------------
