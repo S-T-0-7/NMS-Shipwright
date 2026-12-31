@@ -2513,6 +2513,21 @@ class GamePassSaves(unittest.TestCase):
         self.assertEqual("Autosave", saves["save.hg"].kind)
         self.assertEqual("Manual save", saves["save2.hg"].kind)
 
+    def test_newer_xbox_slot_names_are_found(self):
+        # Real Game Pass builds name the containers Slot1Auto / Slot1Manual / AccountData, not
+        # save.hg -- reproduced from a real containers.index (2026-12-31). AccountData is not a
+        # save; the two slot containers are, and map to the same slot/kind as the Steam scheme.
+        self._tree({"AccountData": '{"a":0}', "Slot1Auto": '{"a":1}', "Slot1Manual": '{"a":2}'})
+        saves = {s.slot_name: s for s in self.locator.find_saves() if self.wgs.is_handle(s.path)}
+        self.assertIn("Slot1Auto", saves)
+        self.assertIn("Slot1Manual", saves)
+        self.assertNotIn("AccountData", saves)
+        self.assertEqual(1, saves["Slot1Auto"].slot)
+        self.assertEqual("Autosave", saves["Slot1Auto"].kind)
+        self.assertEqual(1, saves["Slot1Manual"].slot)
+        self.assertEqual("Manual save", saves["Slot1Manual"].kind)
+        self.assertEqual(1, self.save.open_save(saves["Slot1Auto"].path).readable["a"])
+
     def test_writing_bumps_the_generation_and_the_game_still_finds_it(self):
         user = self._tree({"save.hg": '{"version":1,"note":"hello"}'})
         handle = self.wgs.make_handle(user, "save.hg")

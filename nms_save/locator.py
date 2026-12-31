@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from glob import glob
 
 WINDOWS = os.name == "nt"
+#  Newer Xbox / Game Pass save containers are named Slot1Auto / Slot1Manual (see nms_save.wgs),
+#  carrying the slot number and kind in the name instead of the Steam save.hg / save2.hg scheme.
+_XBOX_SLOT = re.compile(r"slot(\d+)(auto|manual)$", re.I)
 APP_ID = "275850"
 # Under Proton the save lives inside the game's compatibility prefix.
 _PROTON_SUFFIX = os.path.join("steamapps", "compatdata", APP_ID, "pfx", "drive_c", "users",
@@ -43,7 +47,10 @@ class SaveFile:
 
     @property
     def index(self) -> int:
-        """0 for save.hg, 1 for save2.hg, ... (-1 if the name is unusual)."""
+        """0 for save.hg / Slot1Auto, 1 for save2.hg / Slot1Manual, ... (-1 if unusual)."""
+        m = _XBOX_SLOT.match(self.slot_name)
+        if m:  # Xbox: slot N, auto/manual -> the same 0,1,2,3,... pairing as the Steam scheme
+            return (int(m.group(1)) - 1) * 2 + (0 if m.group(2).lower() == "auto" else 1)
         num = self.slot_name[4:-3]
         return 0 if num == "" else int(num) - 1 if num.isdigit() else -1
 

@@ -59,6 +59,7 @@ back the same way Steam Cloud does -- close the game (and let the Xbox app finis
 from __future__ import annotations
 
 import os
+import re
 import struct
 import time
 import uuid
@@ -69,6 +70,9 @@ from glob import glob
 PREFIX = "xbox-wgs:"
 SEP = "\x1f"
 INDEX_NAME = "containers.index"
+#  Newer Xbox / Game Pass builds name a save container Slot1Auto / Slot1Manual (slot and kind in
+#  the name) rather than the Steam-style save.hg / save2.hg; older ones used save.hg here too.
+_SLOT_RE = re.compile(r"slot(\d+)(auto|manual)$", re.I)
 _FILETIME_EPOCH = 11644473600        # seconds between 1601-01-01 and 1970-01-01 UTC
 _NAME_FIELD = 128                    # bytes: 64 UTF-16 code units, NUL-padded
 
@@ -266,8 +270,12 @@ def _user_dirs() -> list[str]:
 
 
 def _is_save_name(name: str) -> bool:
-    """A real save container (save.hg, save2.hg, ...), not a manifest (mf_...)."""
-    return name.startswith("save") and name.endswith(".hg")
+    """A real save container, not AccountData or a manifest (mf_...).
+
+    Two naming schemes in the wild: Steam-style save.hg / save2.hg, and the newer Xbox / Game Pass
+    Slot1Auto / Slot1Manual / Slot2Auto ... Both are accepted; AccountData falls through.
+    """
+    return bool((name.startswith("save") and name.endswith(".hg")) or _SLOT_RE.match(name))
 
 
 def list_saves() -> list[dict]:
@@ -336,7 +344,7 @@ def diagnose() -> str:
                              "the tool needs updating.")
                 continue
             saves = sorted(e.name for e in entries if _is_save_name(e.name))
-            tail = " -- " + ", ".join(saves) + "." if saves else " (no save.hg entries)."
+            tail = " -- " + ", ".join(saves) + "." if saves else " (no save entries)."
             lines.append(f"  {full}: {len(saves)} save(s){tail}")
     return "Game Pass save store:\n" + "\n".join(lines)
 
