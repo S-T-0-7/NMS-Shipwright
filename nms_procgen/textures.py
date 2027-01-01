@@ -19,7 +19,7 @@ import numpy as np
 from nms_save import gamefiles, gamemeta
 from nms_save.gamefiles import array, cstr, f32, i32, read, vstr
 
-from . import gamepack
+from . import filepack, gamepack
 from .generator import ROOTS, all_parts, generate, parse_seed
 
 K, C1, C2, M64 = 0x5A76F899, 0x64DD81482CBD31D7, 0xE36AA5C613612997, (1 << 64) - 1
@@ -280,14 +280,45 @@ def _scene_layouts():
     return node, m.element(node, "Attributes"), mat, m.element(mat, "Samplers")
 
 
-def _scene(path):
+def _scene_live(path):
     folder = _dir("scenes", [d + "/*.scene.mbin" for d in DRAWN], "NMSARC.EntitySceneMBIN.pak")
     full = _game_path(folder, path)
-    if not os.path.exists(full):
-        return None
-    b = read(full)
-    gamemeta.check(_scene_layouts()[0], b, full)
+    return read(full) if os.path.exists(full) else None
+
+
+def _scene(path):
+    """The raw .scene.mbin bytes, or None if the game has no such scene."""
+    b = filepack.read("scene", path, lambda: _scene_live(path))
+    if b is not None:
+        gamemeta.check(_scene_layouts()[0], b, path)
     return b
+
+
+def _material_live(material):
+    # Both model folders, as material_entry reads them: the same folder and stamp, whatever was asked first.
+    folder = _dir("materials", [d + "/*.material.mbin" for d in DRAWN], "NMSARC.MetadataEtc.pak")
+    full = _game_path(folder, material)
+    return read(full) if os.path.exists(full) else None
+
+
+def material_file(material):
+    """The raw .material.mbin bytes for one material path, or None if the game has no such file."""
+    return filepack.read("material", material, lambda: _material_live(material))
+
+
+def material_maps(material):
+    """The sampler maps of one material, in order, read from its raw file (see material_file).
+
+    Empty if the game has no such material. Texture lists are not read here: the 3D view needs the
+    maps alone, and keeping the lists out means the raw files are the only source it depends on.
+    """
+    b = material_file(material)
+    if b is None:
+        return ()
+    _, _, mat, smp = _scene_layouts()
+    gamemeta.check(mat, b, material)
+    base, n = array(b, 0x20 + mat.off("Samplers"))
+    return tuple(vstr(b, base + k * smp.size + smp.off("Map")) for k in range(n))
 
 
 def _node_of(b, o):

@@ -20,7 +20,7 @@ import struct
 from nms_save import gamefiles, gamepath
 from nms_save.gamefiles import read
 
-from . import textures
+from . import filepack, textures
 
 CACHE = os.path.join(gamefiles.CACHE, "shiptex")
 
@@ -43,7 +43,7 @@ def maps_for(material: str) -> tuple:
     if not material:
         return ()
     try:
-        return tuple(m.upper().replace("\\", "/") for m in textures.material_entry(material)["maps"])
+        return tuple(m.upper().replace("\\", "/") for m in textures.material_maps(material))
     except gamepath.GamePathError:
         raise
     except Exception:
@@ -84,12 +84,19 @@ def _index() -> dict:
 
 @functools.lru_cache(maxsize=2048)
 def blob(dds: str) -> bytes | None:
-    """One texture, from the cache or out of its archive, or None if the game has no such map."""
+    """One texture: from the cache, out of its archive, or from the stored copy while the archives
+    are locked. None if the game has no such map."""
     if not dds:
         return None
     path = _cache_file(dds)
-    if os.path.exists(path):
+    # A build reads every texture from the install, so the extracted copy may not answer for one.
+    if not filepack.capturing() and os.path.exists(path):
         return read(path)
+    return filepack.read("dds", dds, lambda: _blob_live(dds, path))
+
+
+def _blob_live(dds: str, path: str):
+    gamefiles.banks()  # raises GamePathError while the archives are locked, before anything is looked up
     pak = _index().get(dds.lower())
     if not pak:
         return None

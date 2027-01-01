@@ -17,8 +17,10 @@ from typing import NamedTuple
 
 import numpy as np
 
-from nms_save import gamefiles, gamemeta
+from nms_save import gamefiles, gamemeta, gamepath
 from nms_save.gamefiles import array, i32, read, vstr
+
+from . import filepack
 
 # Which anims take a ship from parked to flying. Most ships have no single "takeoff" -- the gear
 # and wings each animate in their own part's anim, and which ones bite depends on the parts the
@@ -134,12 +136,11 @@ def _quat_to_m3(q):
 def pose_locals(anim_path: str, frame: int = -1) -> dict:
     """{NODE_NAME_UPPER: 4x4 local transform} for each node the anim poses, at `frame`
     (-1 = last). Nodes not in the dict keep their scene transform."""
-    full = _extract_anim(anim_path)
-    if not full:
+    b = _anim_bytes(anim_path)
+    if b is None:
         return {}
-    b = read(full)
     meta, node_lay, frame_lay = _layouts()
-    gamemeta.check(meta, b, full)
+    gamemeta.check(meta, b, anim_path)
     R = 0x20
     frame_count = i32(b, R + meta.off("FrameCount"))
     node_count = i32(b, R + meta.off("NodeCount"))
@@ -179,6 +180,17 @@ def _extract_anim(rel_path: str):
     folder = gamefiles.extract(dest, [rel_path], ANIM_PAK, keep_dirs=True)
     full = os.path.join(folder, *rel_path.split("/"))
     return full if os.path.exists(full) else None
+
+
+def _anim_live(rel_path: str):
+    full = _extract_anim(rel_path)
+    return read(full) if full else None
+
+
+def _anim_bytes(rel_path: str):
+    """The bytes of one .anim.mbin, from the anim pak or, while the archives are locked, the stored copy.
+    None if the game has no such file."""
+    return filepack.read("anim", rel_path, lambda: _anim_live(rel_path))
 
 
 #  How much of an anim must land on the scene before it is this ship's. A loose gate, because the
@@ -227,6 +239,8 @@ def ship_pose(ship: str, flying: bool, loc: dict) -> dict:
         try:
             parked = pose_locals(a.path, -1 if a.backwards else 0)
             flown = pose_locals(a.path, 0 if a.backwards else -1)
+        except gamepath.GamePathError:
+            raise
         except Exception:
             continue
         for name, m in parked.items():
@@ -260,6 +274,8 @@ def driven(ship: str, loc: dict) -> frozenset:
     for _, a in _fitting(ship, loc):
         try:
             out.update(pose_locals(a.path, 0))
+        except gamepath.GamePathError:
+            raise
         except Exception:
             pass
     return frozenset(out)
@@ -277,6 +293,8 @@ def _fitting(ship: str, loc: dict) -> tuple:
         try:
             parked = pose_locals(a.path, -1 if a.backwards else 0)
             flying = pose_locals(a.path, 0 if a.backwards else -1)
+        except gamepath.GamePathError:
+            raise
         except Exception:  # a part anim this game build does not ship
             continue
         # Judge it on the nodes it actually drives. Counting the still ones too flatters an anim

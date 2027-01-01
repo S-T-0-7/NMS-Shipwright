@@ -15,9 +15,10 @@ import threading
 
 import numpy as np
 
-from nms_save import gamefiles, gamemeta, gameversion
+from nms_save import gamefiles, gamemeta, gamepath, gameversion
 from nms_save.gamefiles import array, cstr, i32, read, vstr
 
+from . import filepack
 from . import textures
 from . import shiptex
 from .generator import ROOTS, all_parts, generate
@@ -138,17 +139,16 @@ def _material_class(material: str):
     if not material:
         return None, ""
     try:
-        from nms_save.gamefiles import read as _read
-        folder = textures._dir("materials", "models/common/spacecraft/*.material.mbin", "NMSARC.MetadataEtc.pak")
-        path = textures._game_path(folder, material)
-        if not os.path.exists(path):
+        b = textures.material_file(material)
+        if b is None:
             return None, ""
         _, _, mat, _ = textures._scene_layouts()
-        b = _read(path)
         if not mat.matches(b):  # not a material after all (or a file still being written)
             return None, ""
         from nms_save.gamefiles import vstr as _vstr
         return b[0x20 + mat.off("Class")], _vstr(b, 0x20 + mat.off("Shader")).split("/")[-1]
+    except gamepath.GamePathError:
+        raise  # a locked install is not a material we cannot read: it must not be drawn by its name
     except Exception:  # fall back to the name-based guess
         return None, ""
 
@@ -209,7 +209,7 @@ def _cache_file(geometry: str) -> str:
     return os.path.join(MODEL_DIR, *geometry.lower().replace("\\", "/").split("/")) + ".npz"
 
 
-def _extract(geometries):
+def _extract_live(geometries):
     """Pull the raw geometry files of `geometries` (game paths ending .GEOMETRY.MBIN) out of the pak."""
     from hgpaktool import HGPAKFile
     want = {}
@@ -218,12 +218,34 @@ def _extract(geometries):
         want[base + ".pc"] = (g, "geo")
         want[base.replace(".geometry.mbin", ".geometry.data.mbin") + ".pc"] = (g, "data")
     raw: dict = {}
-    pak = os.path.join(gamefiles.BANKS, MESH_PAK)
+    pak = os.path.join(gamefiles.BANKS, MESH_PAK)  # raises GamePathError while the archives are locked
     with HGPAKFile(pak) as f:
         for name, blob in f.extract(filters=list(want)):
             key = want.get(name.lower())
             if key:
                 raw.setdefault(key[0], {})[key[1]] = blob
+    return raw
+
+
+def _extract(geometries):
+    """{geometry: {"geo": bytes, "data": bytes}} for `geometries`: from the pak, or from the stored
+    copy while the archives are locked. A geometry the game does not have is left out."""
+    try:
+        raw = _extract_live(geometries)
+    except gamepath.GamePathError as locked:
+        raw = {}
+        for g in geometries:
+            files = {}
+            for part in ("geo", "data"):
+                blob = filepack.stored(part, g, locked)
+                if blob is not None:
+                    files[part] = blob
+            if files:
+                raw[g] = files
+        return raw
+    for g in geometries:
+        for part in ("geo", "data"):
+            filepack.remember(part, g, raw.get(g, {}).get(part))
     return raw
 
 
@@ -366,7 +388,8 @@ def _geometry(geometries) -> dict:
         # A cache file that will not open -- cut short by a full disk, a crash while it was being
         # written, or the game being updated underneath us -- is no reason to fail the whole ship.
         # It goes back on the list and is read from the pak again, over the top of the bad copy.
-        meshes = _cached_meshes(_cache_file(g))
+        # A build reads every geometry from the install, so the converted cache may not answer for one.
+        meshes = None if filepack.capturing() else _cached_meshes(_cache_file(g))
         if meshes is not None:
             result[g] = meshes
             continue
@@ -456,6 +479,8 @@ def _skinned(geometry: str) -> bool:
         return bool(array(geo, 0x20 + G.off("SkinMatrixLayout"))[1])
     except gamemeta.LayoutMismatch:
         raise           # a file from another layout must not be guessed at as unskinned
+    except gamepath.GamePathError:
+        raise           # nor may a locked install be taken for one with no skin
     except Exception:
         return False
 

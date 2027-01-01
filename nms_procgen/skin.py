@@ -24,6 +24,7 @@ import struct
 
 import numpy as np
 
+from nms_save import gamepath
 from nms_save.gamefiles import array, i32
 
 BLEND_INDEX, BLEND_WEIGHT = 5, 6  # cTkVertexElement SemanticIDs in the skinned (data) stream
@@ -115,6 +116,8 @@ def prepare(geo_path: str, pose: dict):
             blend[h] = (ds[:, sem[BLEND_INDEX]:sem[BLEND_INDEX] + 4].astype(np.int64),
                         np.divide(w, s, out=np.zeros_like(w), where=s > 0), s[:, 0] > 0)
         return {"slots": slots, "blend": blend}
+    except gamepath.GamePathError:
+        raise  # a locked install is not a part with nothing to bend: it must not be drawn rigid
     except Exception:  # a posed render must never fail where the landed one would not
         return None
 

@@ -113,7 +113,7 @@ class TheStoredCopyGivesTheSameShipsAndColoursWhenLocked(unittest.TestCase):
             for k in stored["scenes"]:
                 out[("scene", k)] = m.textures.scene_nodes(k)
             for k in stored["materials"]:
-                out[("maps", k)] = m.shiptex.maps_for(k)
+                out[("maps", k)] = m.textures.material_entry(k)["maps"]
             for k in stored["lists"]:
                 out[("list", k)] = m.textures.texture_list(k)
             return out
