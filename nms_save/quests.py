@@ -23,7 +23,7 @@ import glob
 import os
 import re
 
-from . import gamefiles, gamemeta
+from . import gamefiles, gamemeta, shipped
 from .gamefiles import array as _array, cstr as _cstr, i32 as _i32, read as _read, vstr as _vss
 
 CACHE = gamefiles.CACHE
@@ -67,7 +67,12 @@ def _no_match(what):
 
 @functools.lru_cache(maxsize=None)
 def missions():
-    """{mission id: {"text", "objective", "final": [(progress, version)], ...}} from the game."""
+    """{mission id: {"text", "objective", "final": [(progress, version)], ...}} from the game, or the
+    copy shipped with the tool while the game's archives are locked."""
+    return shipped.fall_back("quest_missions", _read_missions)
+
+
+def _read_missions():
     L = _layouts()
     table, seq, fin = L["table"], L["seq"], L["final"]
     o_id, id_len = seq.off("MissionID"), seq.fields["MissionID"]["size"]
@@ -109,7 +114,12 @@ def missions():
 
 @functools.lru_cache(maxsize=None)
 def strings():
-    """English text for localisation ids."""
+    """English text for localisation ids. While the archives are locked, only the lines the quests
+    name are there (the shipped copy keeps those)."""
+    return shipped.fall_back("quest_text", _read_strings)
+
+
+def _read_strings():
     L = _layouts()
     table, loc = L["loc_table"], L["loc"]
     o_id, id_len, o_en = loc.off("Id"), loc.fields["Id"]["size"], loc.off("English")

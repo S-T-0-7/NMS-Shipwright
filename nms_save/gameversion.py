@@ -82,7 +82,7 @@ def refresh(everything: bool = False) -> dict:
                 shutil.rmtree(path, ignore_errors=True)
             elif name != "build.json":
                 os.remove(path)
-        gamefiles._VERIFIED.clear()
+        gamefiles.forget()      # also the extract() memo, or the files just deleted are not read again
         _clear_memory()
     return check()
 

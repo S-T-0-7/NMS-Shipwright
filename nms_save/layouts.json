@@ -75,6 +75,646 @@
    }
   },
   {
+   "name": "cGcBaseBuildingEntry",
+   "name_hash": "0x2338AA60",
+   "layout_guid": "0x8417B6DE4CBCCA23",
+   "size": 696,
+   "fields_all": {
+    "ID": {
+     "offset": 520,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "IsTemporary": {
+     "offset": 683,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "IsFromModFolder": {
+     "offset": 678,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Style": {
+     "offset": 648,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "PlacementScene": {
+     "offset": 344,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "SinglePartID": {
+     "offset": 376,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "DecorationType": {
+     "offset": 600,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "IsPlaceable": {
+     "offset": 680,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "IsPlaceableFloatingInSpace": {
+     "offset": 681,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "IsDecoration": {
+     "offset": 677,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Biome": {
+     "offset": 588,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "BuildableOnPlanetBase": {
+     "offset": 657,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BuildableOnSpaceBase": {
+     "offset": 659,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BuildableOnFreighter": {
+     "offset": 655,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BuildableInShipStructural": {
+     "offset": 654,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BuildableInShipDecorative": {
+     "offset": 653,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BuildableOnPlanet": {
+     "offset": 656,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BuildableOnPlanetWithProduct": {
+     "offset": 658,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BuildableUnderwater": {
+     "offset": 663,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BuildableAboveWater": {
+     "offset": 652,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BuildableOnSpaceStationBase": {
+     "offset": 661,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BuildableOnSpaceStationBackSection": {
+     "offset": 660,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BuildableOnSpaceStationExterior": {
+     "offset": 662,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "PlanetLimit": {
+     "offset": 628,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "RegionLimit": {
+     "offset": 632,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "PlanetBaseLimit": {
+     "offset": 624,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "FreighterBaseLimit": {
+     "offset": 604,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "CorvetteBaseLimit": {
+     "offset": 596,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "DoesNotCountTowardsComplexity": {
+     "offset": 673,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CheckPlaceholderCollision": {
+     "offset": 670,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CheckPlayerCollision": {
+     "offset": 671,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CanStack": {
+     "offset": 669,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "SnapRotateBlocked": {
+     "offset": 688,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CanRotate3D": {
+     "offset": 667,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CanScale": {
+     "offset": 668,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Groups": {
+     "offset": 488,
+     "size": 40,
+     "count": 1,
+     "type": 3
+    },
+    "StorageContainerIndex": {
+     "offset": 644,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "ColourPaletteGroupId": {
+     "offset": 88,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "StationColourPaletteGroupId": {
+     "offset": 408,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "DefaultColourPaletteId": {
+     "offset": 184,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "MaterialGroupId": {
+     "offset": 280,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "DefaultMaterialId": {
+     "offset": 216,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "CanChangeColour": {
+     "offset": 664,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CanChangeMaterial": {
+     "offset": 665,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CanPickUp": {
+     "offset": 666,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "ShowInBuildMenu": {
+     "offset": 687,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CompositePartObjectIDs": {
+     "offset": 440,
+     "size": 16,
+     "count": 1,
+     "type": 16
+    },
+    "CompositePartShopAliasU": {
+     "offset": 152,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "CompositePartShopAliasL": {
+     "offset": 120,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "FamilyIDs": {
+     "offset": 456,
+     "size": 16,
+     "count": 1,
+     "type": 16
+    },
+    "BuildEffectAccelerator": {
+     "offset": 592,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "IconOverrideProductID": {
+     "offset": 504,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "RemovesAttachedDecoration": {
+     "offset": 684,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "RemovesWhenUnsnapped": {
+     "offset": 685,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "EditsTerrain": {
+     "offset": 674,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BaseTerrainEditShape": {
+     "offset": 584,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "MinimumDeleteDistance": {
+     "offset": 620,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "IsSealed": {
+     "offset": 682,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "HasGravity": {
+     "offset": 676,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "GravityStrength": {
+     "offset": 616,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "GravityFalloff": {
+     "offset": 612,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "CloseMenuAfterBuild": {
+     "offset": 672,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Tag": {
+     "offset": 568,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "LinkGridData": {
+     "offset": 0,
+     "size": 88,
+     "count": 1,
+     "type": 0
+    },
+    "GhostsCountOverride": {
+     "offset": 608,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "ShowGhosts": {
+     "offset": 686,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "SnappingDistanceOverride": {
+     "offset": 640,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "RegionSpawnLOD": {
+     "offset": 636,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "NPCInteractionScene": {
+     "offset": 312,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "IsModularCustomisation": {
+     "offset": 679,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "ModularCustomisationBaseID": {
+     "offset": 536,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "HasDescriptor": {
+     "offset": 675,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "DescriptorID": {
+     "offset": 248,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "FossilDisplayID": {
+     "offset": 472,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "UseProductIDOverride": {
+     "offset": 689,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "UseProductIDOverrideInSpace": {
+     "offset": 690,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "OverrideProductID": {
+     "offset": 552,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cGcBaseBuildingPart",
+   "name_hash": "0x6B36906D",
+   "layout_guid": "0x7F8BA8ACD7CA040B",
+   "size": 48,
+   "fields_all": {
+    "ID": {
+     "offset": 0,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "StyleModels": {
+     "offset": 32,
+     "size": 72,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cGcBaseBuildingPartStyleModel",
+   "name_hash": "0x0080402E",
+   "layout_guid": "0x4BC442372640ABCD",
+   "size": 72,
+   "fields_all": {
+    "Style": {
+     "offset": 64,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Model": {
+     "offset": 32,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "Inactive": {
+     "offset": 0,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cGcBaseBuildingPartsTable",
+   "name_hash": "0x3D61DD26",
+   "layout_guid": "0x41411049FD961821",
+   "size": 16,
+   "fields_all": {
+    "Parts": {
+     "offset": 0,
+     "size": 48,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cGcBaseBuildingTable",
+   "name_hash": "0xD1841E4D",
+   "layout_guid": "0xD11B49741F5D5BB9",
+   "size": 504,
+   "fields_all": {
+    "LegModel": {
+     "offset": 208,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "GhostHeart": {
+     "offset": 144,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "GhostHeartSelected": {
+     "offset": 176,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "BuildEffectMaterial": {
+     "offset": 368,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "RotateScaleGizmo": {
+     "offset": 240,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "WiringFirefly": {
+     "offset": 272,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "WiringSnapPoint": {
+     "offset": 304,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "WiringSnapSelected": {
+     "offset": 336,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "Objects": {
+     "offset": 456,
+     "size": 696,
+     "count": 1,
+     "type": 3
+    },
+    "Groups": {
+     "offset": 408,
+     "size": 96,
+     "count": 1,
+     "type": 3
+    },
+    "Palettes": {
+     "offset": 488,
+     "size": 144,
+     "count": 1,
+     "type": 3
+    },
+    "PaletteGroups": {
+     "offset": 472,
+     "size": 48,
+     "count": 1,
+     "type": 3
+    },
+    "Materials": {
+     "offset": 440,
+     "size": 120,
+     "count": 1,
+     "type": 3
+    },
+    "MaterialGroups": {
+     "offset": 424,
+     "size": 48,
+     "count": 1,
+     "type": 3
+    },
+    "Properties": {
+     "offset": 96,
+     "size": 48,
+     "count": 1,
+     "type": 0
+    },
+    "Families": {
+     "offset": 392,
+     "size": 40,
+     "count": 1,
+     "type": 3
+    },
+    "RelativesTabSetupData": {
+     "offset": 0,
+     "size": 96,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
    "name": "cGcGenericMissionSequence",
    "name_hash": "0x7FD50C85",
    "layout_guid": "0x979A68A50EBCB981",
@@ -463,6 +1103,216 @@
    }
   },
   {
+   "name": "cGcInventoryBaseStat",
+   "name_hash": "0x235B3D6D",
+   "layout_guid": "0xD3B9520FF0AA870D",
+   "size": 48,
+   "fields_all": {
+    "BaseStatID": {
+     "offset": 0,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "LocID": {
+     "offset": 16,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "StatBonus": {
+     "offset": 32,
+     "size": 8,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cGcInventoryGenerationBaseStatClassData",
+   "name_hash": "0x26C7E9A6",
+   "layout_guid": "0x5923A80E4520001E",
+   "size": 16,
+   "fields_all": {
+    "BaseStats": {
+     "offset": 0,
+     "size": 32,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cGcInventoryGenerationBaseStatData",
+   "name_hash": "0x3E3C580F",
+   "layout_guid": "0xC8E35C7BB0430302",
+   "size": 64,
+   "fields_all": {
+    "BaseStatsPerClass": {
+     "offset": 0,
+     "size": 16,
+     "count": 4,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cGcInventoryGenerationBaseStatDataEntry",
+   "name_hash": "0xA5F21A82",
+   "layout_guid": "0xE40C5C6EC6A7FB18",
+   "size": 32,
+   "fields_all": {
+    "BaseStatID": {
+     "offset": 0,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Min": {
+     "offset": 24,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Max": {
+     "offset": 16,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "MinFixedAdd": {
+     "offset": 28,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "MaxFixedAdd": {
+     "offset": 20,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cGcInventoryStoreBalance",
+   "name_hash": "0x7913CBE7",
+   "layout_guid": "0x62D4FB484307BB3B",
+   "size": 20,
+   "fields_all": {
+    "PlayerPersonalInventoryTechWidth": {
+     "offset": 16,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "PlayerPersonalInventoryTechHeight": {
+     "offset": 12,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "PlayerPersonalInventoryCargoWidth": {
+     "offset": 8,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "PlayerPersonalInventoryCargoHeight": {
+     "offset": 4,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "DeconstructRefundPercentage": {
+     "offset": 0,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cGcInventoryTable",
+   "name_hash": "0x107C2CC0",
+   "layout_guid": "0xD38E45DA07C69AF7",
+   "size": 6864,
+   "fields_all": {
+    "Table": {
+     "offset": 1488,
+     "size": 32,
+     "count": 1,
+     "type": 3
+    },
+    "GenerationData": {
+     "offset": 1504,
+     "size": 3780,
+     "count": 1,
+     "type": 0
+    },
+    "ShipCostData": {
+     "offset": 5860,
+     "size": 480,
+     "count": 1,
+     "type": 0
+    },
+    "WeaponCostData": {
+     "offset": 6340,
+     "size": 40,
+     "count": 10,
+     "type": 3
+    },
+    "VehicleCostData": {
+     "offset": 6804,
+     "size": 40,
+     "count": 1,
+     "type": 0
+    },
+    "ClassProbabilityData": {
+     "offset": 6740,
+     "size": 16,
+     "count": 4,
+     "type": 3
+    },
+    "VehicleBaseStatsData": {
+     "offset": 1408,
+     "size": 64,
+     "count": 1,
+     "type": 0
+    },
+    "ShipBaseStatsData": {
+     "offset": 0,
+     "size": 64,
+     "count": 12,
+     "type": 3
+    },
+    "WeaponBaseStatsData": {
+     "offset": 768,
+     "size": 64,
+     "count": 10,
+     "type": 3
+    },
+    "BaseStats": {
+     "offset": 1472,
+     "size": 48,
+     "count": 1,
+     "type": 3
+    },
+    "ShipInventoryMaxUpgradeSize": {
+     "offset": 5284,
+     "size": 48,
+     "count": 12,
+     "type": 3
+    },
+    "WeaponInventoryMaxUpgradeSize": {
+     "offset": 6844,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
    "name": "cGcMissionTable",
    "name_hash": "0x4E2556EB",
    "layout_guid": "0xB91CD37DE800F14A",
@@ -829,6 +1679,38 @@
    }
   },
   {
+   "name": "cGcPurchaseableSpecial",
+   "name_hash": "0x083C5ABE",
+   "layout_guid": "0x16BFC3CECE557EB7",
+   "size": 32,
+   "fields_all": {
+    "ID": {
+     "offset": 0,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "ShopNumber": {
+     "offset": 20,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "MissionTier": {
+     "offset": 16,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "IsConsumable": {
+     "offset": 24,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
    "name": "cGcRealitySubstanceData",
    "name_hash": "0x77C00C01",
    "layout_guid": "0xEF05B7794BA87212",
@@ -1095,6 +1977,32 @@
      "size": 24,
      "count": 1,
      "type": 3
+    }
+   }
+  },
+  {
+   "name": "cGcShipInventoryMaxUpgradeCapacity",
+   "name_hash": "0x25B5370E",
+   "layout_guid": "0x4B12F741EDAA0714",
+   "size": 48,
+   "fields_all": {
+    "MaxInventoryCapacity": {
+     "offset": 16,
+     "size": 4,
+     "count": 4,
+     "type": 21
+    },
+    "MaxTechInventoryCapacity": {
+     "offset": 32,
+     "size": 4,
+     "count": 4,
+     "type": 21
+    },
+    "MaxCargoInventoryCapacity": {
+     "offset": 0,
+     "size": 4,
+     "count": 4,
+     "type": 21
     }
    }
   },
@@ -2350,6 +3258,31 @@
    "parent": "cGcGenericMissionSequence",
    "field": "FinalStageVersions",
    "child": "cGcGenericMissionVersionProgress"
+  },
+  {
+   "parent": "cGcInventoryGenerationBaseStatClassData",
+   "field": "BaseStats",
+   "child": "cGcInventoryGenerationBaseStatDataEntry"
+  },
+  {
+   "parent": "cGcInventoryGenerationBaseStatData",
+   "field": "BaseStatsPerClass",
+   "child": "cGcInventoryGenerationBaseStatClassData"
+  },
+  {
+   "parent": "cGcInventoryTable",
+   "field": "BaseStats",
+   "child": "cGcInventoryBaseStat"
+  },
+  {
+   "parent": "cGcInventoryTable",
+   "field": "ShipBaseStatsData",
+   "child": "cGcInventoryGenerationBaseStatData"
+  },
+  {
+   "parent": "cGcInventoryTable",
+   "field": "ShipInventoryMaxUpgradeSize",
+   "child": "cGcShipInventoryMaxUpgradeCapacity"
   },
   {
    "parent": "cGcMissionTable",

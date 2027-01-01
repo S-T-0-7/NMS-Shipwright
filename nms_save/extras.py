@@ -7,7 +7,7 @@ import json
 import os
 import random
 
-from . import gamefiles, gamemeta, items
+from . import gamefiles, gamemeta, items, shipped
 from .gamefiles import array, cstr, i32, read
 
 CLASSES = ("C", "B", "A", "S")
@@ -27,6 +27,10 @@ def _ps(readable):
 @functools.lru_cache(maxsize=1)
 def word_groups() -> dict:
     """{group id: race index} for every learnable alien word."""
+    return shipped.fall_back("word_groups", _read_word_groups)
+
+
+def _read_word_groups() -> dict:
     meta = gamemeta.exe_meta()
     folder = gamefiles.extract(os.path.join(gamefiles.CACHE, "tables"),
                                ["metadata/reality/tables/nms_dialog_gcalienspeechtable.mbin*"], "NMSARC.MetadataEtc.pak")
@@ -47,6 +51,10 @@ def word_groups() -> dict:
 @functools.lru_cache(maxsize=1)
 def recipes() -> dict:
     """{recipe id: is cooking} for every refiner and nutrient-processor recipe."""
+    return shipped.fall_back("recipes", _read_recipes)
+
+
+def _read_recipes() -> dict:
     meta = gamemeta.exe_meta()
     folder = gamefiles.extract(os.path.join(gamefiles.CACHE, "tables"),
                                ["metadata/reality/tables/nms_reality_gcrecipetable.mbin*"], "NMSARC.Precache.pak")
@@ -348,6 +356,10 @@ REWARD_GROUPS = {  # group -> (label, id prefix, save list that records "already
 @functools.lru_cache(maxsize=1)
 def shop_specials() -> list:
     """Ids the Quicksilver vendor at the Anomaly sells."""
+    return shipped.fall_back("shop", _read_shop_specials)
+
+
+def _read_shop_specials() -> list:
     meta = gamemeta.exe_meta()
     folder = gamefiles.extract(os.path.join(gamefiles.CACHE, "tables"),
                                ["metadata/reality/tables/purchaseablespecials.mbin*"], "NMSARC.Precache.pak")

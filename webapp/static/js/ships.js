@@ -146,6 +146,8 @@ function selectShip(slot) {
 const GLYPHS = ['Sunset', 'Bird', 'Face', 'Diplo', 'Eclipse', 'Balloon', 'Boat', 'Bug', 'Dragonfly', 'Galaxy', 'Voxel', 'Fish', 'Tent', 'Rocket', 'Tree', 'Atlas'];
 function originHtml(s) {
   if (!s.ship) return '<p class="muted" style="margin:0">Fixed model: not generated from a star system.</p>';
+  if (s.origin_blocked) return `<p class="muted" style="margin:0">Where this ship was found needs the game's own generator,
+    which this PC cannot run right now (NMS.exe is locked or missing). Nothing was checked.</p>`;
   if (!s.origin || !s.origin.length) return `<p class="muted" style="margin:0">No star system generates this seed, so it is
     a reroll or a design: it exists only in your save.</p>`;
   /* Every row here has been generated and checked, so `where` says what is waiting at the

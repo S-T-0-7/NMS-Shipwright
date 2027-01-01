@@ -33,6 +33,12 @@ class ItemError(ValueError):
     pass
 
 
+class InventoryError(ValueError):
+    """A slot edit the game does not allow, or a bad request. That is the user's mistake, not a
+    problem with the game's data, so the page answers it with a 400 instead of a 503."""
+    pass
+
+
 def _english(loc_id: str) -> str:
     return _MARKUP.sub("", quests.strings().get(loc_id, "")).strip()
 
@@ -172,7 +178,7 @@ def _resolve(readable, path: str) -> dict:
     for part in path.split("."):
         d = d[int(part)] if isinstance(d, list) else d[part]
     if not isinstance(d, dict) or "Slots" not in d:
-        raise ItemError(f"{path} is not an inventory")
+        raise InventoryError(f"{path} is not an inventory")
     return d
 
 
@@ -231,17 +237,26 @@ def list_inventories(readable) -> list[dict]:
 VEHICLES = {0: "Roamer", 1: "Nomad", 2: "Colossus", 3: "Pilgrim", 4: "Nautilon", 5: "Minotaur", 6: "Nautilon (unused)"}
 
 
+SLOT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "slot_limits.json")
+PLAYER_INVENTORIES = ("Inventory", "Inventory_TechOnly", "Inventory_Cargo")  # the Exosuit's three
+BALANCE_FILES = (("normal", "defaultinventorybalance.mbin"),
+                 ("survival", "defaultinventorybalancesurvival.mbin"))
+# Errors that mean the game's files cannot be read here (as opposed to a table that changed).
+LIMITS_UNREADABLE = (gamepath.GamePathError, gamefiles.GameFileError, gamemeta.MetaError, ItemError)
+
+
 @functools.lru_cache(maxsize=1)
 def inventory_caps() -> dict:
-    """Slot limits from the game's inventory table.
+    """The slot limits the game allows, read from its own tables.
 
-    {"ship": {type: {"general": (C, B, A, S), "tech": (...)}}, "weapon": (C, B, A, S)}.
+    {"ship": {row: {"general": (C, B, A, S), "tech": (...), "cargo": (...)}},
+     "weapon": (C, B, A, S),
+     "player": {"normal": {"general": n, "tech": n, "cargo": n}, "survival": {...}}}
     Ship rows are the game's ship-type numbers (see systemgen.CLASS_NAMES); 5 and 11 are unused.
     """
-    import struct
+    m = gamemeta.exe_meta()
     folder = gamefiles.extract(os.path.join(gamefiles.CACHE, "invtable"), ["*inventorytable*"], "NMSARC.GLOBALS.pak")
     b = read(os.path.join(folder, "inventorytable.mbin"))
-    m = gamemeta.exe_meta()
     table = m.layout("cGcInventoryTable")
     if not table.matches(b):
         raise ItemError("the game's inventory table is not the layout this version expects")
@@ -251,11 +266,80 @@ def inventory_caps() -> dict:
     for i in range(12):
         q = base + i * row.size
         got = {name: struct.unpack_from("<4i", b, q + row.fields[field]["offset"])
-               for name, field in (("general", "MaxInventoryCapacity"), ("tech", "MaxTechInventoryCapacity"))}
+               for name, field in (("general", "MaxInventoryCapacity"), ("tech", "MaxTechInventoryCapacity"),
+                                   ("cargo", "MaxCargoInventoryCapacity"))}
         if any(got["general"]):
             ships[i] = got
     weapon = struct.unpack_from("<4i", b, 0x20 + table.off("WeaponInventoryMaxUpgradeSize"))
-    return {"ship": ships, "weapon": weapon}
+    return {"ship": ships, "weapon": weapon, "player": _player_caps(m)}
+
+
+def _player_caps(m) -> dict:
+    """The Exosuit's limits. Its general and technology grids are the personal sizes in the game's
+    inventory balance (cGcInventoryStoreBalance). The game gives cargo no slots anywhere (every ship
+    row and every layout entry is 0), so the Exosuit's cargo limit is 0 as well."""
+    store = m.layout("cGcInventoryStoreBalance")
+    folder = gamefiles.extract(os.path.join(gamefiles.CACHE, "balance"), ["*defaultinventorybalance*"],
+                               "NMSARC.MetadataEtc.pak")
+    out = {}
+    for variant, name in BALANCE_FILES:
+        b = read(os.path.join(folder, name))
+        gamemeta.check(store, b, name)
+        size = {f: struct.unpack_from("<i", b, 0x20 + store.off(f))[0] for f in
+                ("PlayerPersonalInventoryCargoHeight", "PlayerPersonalInventoryCargoWidth",
+                 "PlayerPersonalInventoryTechHeight", "PlayerPersonalInventoryTechWidth")}
+        out[variant] = {"general": size["PlayerPersonalInventoryCargoHeight"] * size["PlayerPersonalInventoryCargoWidth"],
+                        "tech": size["PlayerPersonalInventoryTechHeight"] * size["PlayerPersonalInventoryTechWidth"],
+                        "cargo": 0}
+    return out
+
+
+@functools.lru_cache(maxsize=1)
+def shipped_limits() -> dict | None:
+    """The copy of inventory_caps() shipped with the tool (slot_limits.json), or None if it is missing."""
+    try:
+        with open(SLOT_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        return {"ship": {int(k): {kind: tuple(v) for kind, v in rows.items()} for k, rows in data["ship"].items()},
+                "weapon": tuple(data["weapon"]),
+                "player": data["player"]}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def slot_limits() -> dict:
+    """inventory_caps() while the game's files can be read, otherwise the copy shipped with the tool.
+
+    A table that changed in a game update is still reported: the shipped copy was made from another
+    build, so it must not stand in for a table that no longer matches.
+    """
+    try:
+        return inventory_caps()
+    except gamemeta.LayoutMismatch:
+        raise
+    except (gamepath.GamePathError, gamemeta.MetaError):
+        shipped = shipped_limits()
+        if shipped is None:
+            raise
+        return shipped
+
+
+def write_shipped_limits(path: str = SLOT_FILE) -> dict:
+    """Rebuild the shipped slot limits from the installed game. Run it after every game update, while
+    the archives can be read:  python -c "from nms_save import items; items.write_shipped_limits()"
+    """
+    caps = inventory_caps()
+    data = {"exe_build": exe_stamp(),
+            "ship": {str(k): {kind: list(v) for kind, v in rows.items()} for k, rows in sorted(caps["ship"].items())},
+            "weapon": list(caps["weapon"]),
+            "player": caps["player"]}
+    tmp = path + ".part"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, path)
+    shipped_limits.cache_clear()
+    return data
 
 
 @functools.lru_cache(maxsize=1)
@@ -313,22 +397,40 @@ def _ship_row(filename: str) -> int | None:
 
 
 def max_slots(readable, path: str, inv: dict) -> int | None:
-    """Most slots the game allows in this inventory, or None when the game's tables do not say."""
+    """The most slots the game allows in this inventory (0 means none at all). None means the game's
+    tables do not cover this kind of inventory (base storage, for one). Raises if the limits cannot
+    be read, so an edit is never made against a guessed limit."""
     name = (inv.get("Class", {}) or {}).get("InventoryClass") or "C"
     cls = CLASS_ORDER.index(name) if name in CLASS_ORDER else 0
-    try:
-        caps = inventory_caps()
-    except Exception:  # without the game files, fall back to whatever the grid allows
-        return None
+    caps = slot_limits()
+    kind = "cargo" if path.endswith("_Cargo") else "tech" if path.endswith("_TechOnly") else "general"
     if path.startswith("Multitools"):
-        return caps["weapon"][cls]
-    row, kind = None, "tech" if path.endswith("_TechOnly") else "general"
+        return caps["weapon"][cls] if kind == "general" else None
+    if path in PLAYER_INVENTORIES:
+        return caps["player"][_personal_variant(readable)][kind]
     if path.startswith("ShipOwnership"):
         entry = _resolve_parent(readable, path)
         row = _ship_row((entry.get("Resource", {}) or {}).get("Filename", ""))
     elif path.startswith("FreighterInventory"):
         row = 0
-    return caps["ship"].get(row, {}).get(kind, (None,) * 4)[cls] if row is not None else None
+    else:
+        return None
+    per = caps["ship"].get(row, {}).get(kind) if row is not None else None
+    return per[cls] if per else None
+
+
+def _personal_variant(readable) -> str:
+    """Survival saves use the survival balance for the Exosuit; every other preset uses the normal one."""
+    preset = (_ps(readable).get("DifficultyState") or {}).get("Preset") or {}
+    return "survival" if preset.get("DifficultyPresetType") == "Survival" else "normal"
+
+
+def _cap_for_display(readable, path: str, inv: dict) -> int | None:
+    """The limit to show next to an inventory. None when the limits cannot be read; edits still refuse."""
+    try:
+        return max_slots(readable, path, inv)
+    except LIMITS_UNREADABLE:
+        return None
 
 
 def _resolve_parent(readable, path: str) -> dict:
@@ -349,7 +451,7 @@ def get_inventory(readable, path: str) -> dict:
                       "damaged": s.get("DamageFactor", 0) > 0 or not s.get("FullyInstalled", True)})
     return {"path": path, "width": inv["Width"], "height": inv["Height"], "valid": sorted(valid),
             "class": inv.get("Class", {}).get("InventoryClass", ""), "slots": slots,
-            "max_slots": max_slots(readable, path, inv)}
+            "max_slots": _cap_for_display(readable, path, inv)}
 
 
 def _grid(inv) -> list:
@@ -364,21 +466,38 @@ def _grow_grid(inv, x, y):
 
 
 def _set_slot_count(inv, want: int, cap: int | None):
-    """Add or remove slots so the inventory has `want` of them (the game's own maximum applies)."""
-    if want < 1:
-        raise ItemError("an inventory needs at least one slot")
-    if cap and want > cap:
-        raise ItemError(f"the game allows at most {cap} slots here")
+    """Add or remove slots so the inventory has `want` of them, never more than the game allows.
+    A limit of 0 is a real limit (no slots at all), so only None means there is no limit."""
+    if want < 0 or (want == 0 and cap != 0):
+        raise InventoryError("an inventory needs at least one slot")
+    if cap is not None and want > cap:
+        raise InventoryError(f"the game allows at most {cap} slots here")
     width = inv.get("Width") or 10
     height = max(inv.get("Height") or 1, -(-want // width))
-    inv["Width"], inv["Height"] = width, height
     order = [(i, j) for j in range(height) for i in range(width)]
     keep = order[:want]
     holding = {(s["Index"]["X"], s["Index"]["Y"]) for s in inv["Slots"]}
     lost = holding - set(keep)
     if lost:
-        raise ItemError(f"{len(lost)} slot(s) being removed still hold items -- empty them first")
+        raise InventoryError(f"{len(lost)} slot(s) being removed still hold items -- empty them first")
+    inv["Width"], inv["Height"] = width, height
     inv["ValidSlotIndices"] = [{"X": i, "Y": j} for i, j in keep]
+
+
+def _expand(inv, cap: int | None):
+    """Unlock slots in grid order until the inventory has `cap` of them. Slots already open stay open.
+    With no known limit (cap None) every cell of the grid is unlocked."""
+    width = inv.get("Width") or 10
+    want = len(_grid(inv)) if cap is None else cap
+    height = max(inv.get("Height") or 1, -(-want // width))
+    chosen = {(v["X"], v["Y"]) for v in inv["ValidSlotIndices"]}
+    for j in range(height):
+        for i in range(width):
+            if len(chosen) >= want:
+                break
+            chosen.add((i, j))
+    inv["Width"], inv["Height"] = width, height
+    inv["ValidSlotIndices"] = [{"X": x, "Y": y} for x, y in sorted(chosen, key=lambda c: (c[1], c[0]))]
 
 
 def _slot_at(inv, x, y):
@@ -390,7 +509,7 @@ def _new_slot(iid: str, x: int, y: int, amount=None) -> dict:
     kind = it["type"]
     if not kind:
         catalogue()  # raises the real reason if the game tables are unreadable
-        raise ItemError(f"unknown item {iid!r}")
+        raise InventoryError(f"unknown item {iid!r}")
     if kind == "Technology":
         mx = it.get("charge") or 1
         amt = mx  # built fully charged
@@ -418,10 +537,10 @@ def edit_inventory(readable, path: str, op: str, **kw) -> dict:
     slots = inv["Slots"]
     x, y = kw.get("x"), kw.get("y")
     if op in ("set", "amount", "remove") and (x is None or y is None):
-        raise ItemError("slot coordinates missing")
+        raise InventoryError("slot coordinates missing")
     if op == "set":
         if not any(v["X"] == x and v["Y"] == y for v in inv["ValidSlotIndices"]):
-            raise ItemError("that slot is locked -- use 'Unlock all slots' first")
+            raise InventoryError("that slot is locked -- use 'Unlock all slots' first")
         old = _slot_at(inv, x, y)
         if old:
             slots.remove(old)
@@ -429,7 +548,7 @@ def edit_inventory(readable, path: str, op: str, **kw) -> dict:
     elif op == "amount":
         s = _slot_at(inv, x, y)
         if not s:
-            raise ItemError("that slot is empty")
+            raise InventoryError("that slot is empty")
         s["Amount"] = max(0 if s["Type"]["InventoryType"] == "Technology" else 1, int(kw["amount"]))
         s["MaxAmount"] = max(s["MaxAmount"], s["Amount"])
     elif op == "remove":
@@ -447,29 +566,29 @@ def edit_inventory(readable, path: str, op: str, **kw) -> dict:
     elif op == "repair":
         for s in slots:
             s["DamageFactor"], s["FullyInstalled"] = 0.0, True
-    elif op in ("expand", "slots"):
-        cap = max_slots(readable, path, inv)
-        want = (cap or len(_grid(inv))) if op == "expand" else int(kw["count"])
-        _set_slot_count(inv, want, cap)
+    elif op == "expand":
+        _expand(inv, max_slots(readable, path, inv))
+    elif op == "slots":
+        _set_slot_count(inv, int(kw["count"]), max_slots(readable, path, inv))
     elif op in ("unlock", "lock"):
         valid = inv["ValidSlotIndices"]
         here = next((v for v in valid if (v["X"], v["Y"]) == (x, y)), None)
         if op == "unlock":
             cap = max_slots(readable, path, inv)
             if here:
-                raise ItemError("that slot is already there")
-            if cap and len(valid) >= cap:
-                raise ItemError(f"the game allows at most {cap} slots here")
+                raise InventoryError("that slot is already there")
+            if cap is not None and len(valid) >= cap:
+                raise InventoryError(f"the game allows at most {cap} slots here")
             _grow_grid(inv, x, y)
             valid.append({"X": x, "Y": y})
         else:
             if not here:
-                raise ItemError("that slot is not there")
+                raise InventoryError("that slot is not there")
             if _slot_at(inv, x, y):
-                raise ItemError("take the item out of that slot first")
+                raise InventoryError("take the item out of that slot first")
             valid.remove(here)
     else:
-        raise ItemError(f"unknown operation {op!r}")
+        raise InventoryError(f"unknown operation {op!r}")
     return get_inventory(readable, path)
 
 

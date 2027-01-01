@@ -16,7 +16,7 @@ from flask import Blueprint, Response, jsonify, request
 
 from nms_procgen import model3d, ROOTS, explain, load_descriptor, ref_to_descriptor, textures
 from nms_procgen.fastsearch import fast_search, measure
-from nms_save import gamefiles, gameversion, player, save, ships
+from nms_save import gamefiles, gameversion, player, save, ships, shipped
 from webapp.version import VERSION
 
 from webapp.common import (GameRunning, JOBS, NO_SEED_LOOK, ROOT, SHIP_LABELS,
@@ -259,6 +259,23 @@ def api_freighter_types():
 TOOL_COLOUR_ROWS = (("body", "Unique"), ("primary", "Primary"), ("secondary", "Alternative1"))
 
 
+def _tool_facts(kind):
+    """(choices, painted, colour slots) for one multi-tool: from the game while its archives can be
+    read, and from the copy shipped with the tool while they are locked."""
+    try:
+        painted = textures.seed_paints(kind)
+        #  Which colour rows to offer: the slots of the paint palette this one is really drawn
+        #  in. A standard tool's body is Unique and its base plate Primary and Alternative1; a
+        #  staff has no Unique at all, so offering it would be offering a colour that paints
+        #  nothing.
+        return choices_in(kind), painted, (textures.paint_alts_for(kind) if painted else frozenset())
+    except shipped.UNREADABLE:
+        copy = (shipped.section("multitool_types") or {}).get(kind)
+        if copy is None:
+            raise
+        return copy["choices"], copy["painted"], frozenset(copy["alts"])
+
+
 @bp.route("/api/multitool/types")
 def api_multitool_types():
     """Every multi-tool the game builds: what it is called, the model it is, and whether there
@@ -267,15 +284,10 @@ def api_multitool_types():
     from nms_save import extras
     out = []
     for k in TOOL_CHOICES:
-        n = choices_in(k)
-        #  Which colour rows to offer: the slots of the paint palette this one is really drawn
-        #  in. A standard tool's body is Unique and its base plate Primary and Alternative1; a
-        #  staff has no Unique at all, so offering it would be offering a colour that paints
-        #  nothing.
-        alts = textures.paint_alts_for(k) if textures.seed_paints(k) else frozenset()
+        n, painted, alts = _tool_facts(k)
         out.append({"ship": k, "label": SHIP_LABELS.get(k, k), "model": extras.TOOL_MODELS[k],
                     "designable": bool(n), "choices": n, "game_name": k in TOOL_NAMED_BY_GAME,
-                    "painted": textures.seed_paints(k),
+                    "painted": painted,
                     "colours": [r for r, alt in TOOL_COLOUR_ROWS if alt in alts]})
     return jsonify(out)
 

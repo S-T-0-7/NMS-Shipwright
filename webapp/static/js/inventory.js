@@ -26,11 +26,11 @@ async function openInventory(path, data) {
   $$('#iList button').forEach(b => b.classList.toggle('sel', b.dataset.inv === path));
   const meta = INV.list.find(i => i.path === path) || {};
   $('#iTitle').textContent = meta.name || path;
-  const cap = INV.data.max_slots;
+  const cap = INV.data.max_slots;  // null when the game's tables do not cover this inventory
   $('#iInfo').textContent = ` · ${INV.data.valid.length} slots · class ${INV.data.class || '?'}`
-    + (cap ? ` · the game allows up to ${cap} here` : '');
+    + (cap == null ? '' : cap === 0 ? ' · the game allows no slots here' : ` · the game allows up to ${cap} here`);
   $('#iSlots').value = INV.data.valid.length;
-  $('#iSlots').max = cap || 120;
+  $('#iSlots').max = cap == null ? 120 : cap;
   drawGrid(); $('#iSlot').innerHTML = '<span class="muted">Click a slot to change it.</span>';
 }
 function drawGrid() {
@@ -50,8 +50,14 @@ function drawGrid() {
 async function invEdit(op, extra = {}) {
   const r = await post('/api/inventory', {path: S.path, inv: INV.cur, op, ...extra});
   const keep = INV.sel; await openInventory(INV.cur, r); INV.sel = keep; drawGrid();
-  const li = INV.list.find(i => i.path === INV.cur); if (li) { li.used = r.slots.length; li.slots = r.valid.length; }
+  const li = INV.list.find(i => i.path === INV.cur); if (li) { li.used = r.slots.length; li.slots = r.valid.length; labelInventory(li); }
   return r;
+}
+
+/* The used/valid count beside an inventory in the list. The list is drawn once, so an edit sets it here. */
+function labelInventory(li) {
+  const b = $$('#iList button').find(x => x.dataset.inv === li.path);
+  if (b) b.querySelector('.muted').textContent = `${li.used}/${li.slots}`;
 }
 function slotEditor(s) {
   const [x, y] = INV.sel.split(',').map(Number);

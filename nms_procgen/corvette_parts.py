@@ -22,7 +22,7 @@ import functools
 import os
 import re
 
-from nms_save import gamefiles, gamemeta
+from nms_save import gamefiles, gamemeta, shipped
 from nms_save.gamefiles import array, cstr, i32, read, vstr
 
 # family code off the module id -> the parts that make it up, {v} being the variant
@@ -69,7 +69,18 @@ def _sided(module_id: str):
 
 @functools.lru_cache(maxsize=1)
 def parts() -> dict:
-    """{part id: {style: scene path}} for every corvette part the game can draw."""
+    """{part id: {style: scene path}} for every corvette part the game can draw. While the archives
+    are locked, the copy shipped with the tool stands in."""
+    try:
+        return _read_parts()
+    except shipped.UNREADABLE:
+        copy = shipped.section("corvette_parts")
+        if copy is None:
+            raise
+        return {pid: {int(style): path for style, path in models} for pid, models in copy.items()}
+
+
+def _read_parts() -> dict:
     folder = gamefiles.extract(os.path.join(gamefiles.CACHE, "parts"),
                                ["metadata/reality/tables/basebuildingpartstable*"], "NMSARC.Precache.pak")
     meta = gamemeta.exe_meta()
@@ -92,7 +103,12 @@ def parts() -> dict:
 
 @functools.lru_cache(maxsize=1)
 def catalogue() -> dict:
-    """{module id: {"placement", "style", "in_menu", "rotatable", "limit"}} for every corvette module."""
+    """{module id: {"placement", "style", "in_menu", "rotatable", "limit"}} for every corvette module.
+    While the archives are locked, the copy shipped with the tool stands in."""
+    return shipped.fall_back("corvette_catalogue", _read_catalogue)
+
+
+def _read_catalogue() -> dict:
     folder = gamefiles.extract(os.path.join(gamefiles.CACHE, "tables"),
                                ["metadata/reality/tables/basebuildingobjectstable*"], "NMSARC.Precache.pak")
     meta = gamemeta.exe_meta()
@@ -316,6 +332,24 @@ def scenes_for(module_id: str) -> list[str]:
 
 @functools.lru_cache(maxsize=2048)
 def drawable(module_id: str) -> bool:
+    """Whether the module's scenes hold a mesh (see _drawable_live). While the archives are locked,
+    the answers recorded in the shipped copy stand in: those scenes cannot be opened to check."""
+    try:
+        return _drawable_live(module_id)
+    except shipped.UNREADABLE:
+        copy = _shipped_drawable()
+        if copy is None:
+            raise
+        return module_id.lstrip("^") in copy
+
+
+@functools.lru_cache(maxsize=1)
+def _shipped_drawable():
+    ids = shipped.section("corvette_drawable")
+    return None if ids is None else frozenset(ids)
+
+
+def _drawable_live(module_id: str) -> bool:
     """Whether the module's scenes really hold a mesh, rather than just naming one.
 
     The parts table gives a model per style and the game does not always ship it. B_LND_D asks

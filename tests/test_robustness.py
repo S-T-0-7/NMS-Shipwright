@@ -1081,6 +1081,40 @@ class OriginsAreChecked(unittest.TestCase):
         self.assertEqual(claimed, 0, "made up a star system for a seed no system generates")
 
 
+class OriginsWhenTheGameCannotRun(unittest.TestCase):
+    """With the game's generator unreadable, a ship's origin is "blocked", never "no system makes
+    this seed". The My Ships page has to load in that case, not fail as a whole."""
+
+    def test_a_generator_that_cannot_run_is_blocked_not_empty(self):
+        from unittest import mock
+        from nms_procgen import locate, systemgen
+        from nms_save import gamepath
+        from nms_save.gamemeta import MetaError
+        from webapp.routes import ships as ship_routes
+        for failure in (gamepath.GamePathError("NMS.exe is locked (test)"), MetaError("no layout (test)")):
+            with mock.patch.object(systemgen, "confirm", side_effect=failure), \
+                    mock.patch.object(locate, "locate", return_value=[{"ua": "0x1"}]):
+                rows, blocked = ship_routes._origin(0x1234, "fighter", None, 0)
+            self.assertEqual(rows, [], repr(failure))
+            self.assertTrue(blocked, repr(failure))
+
+    def test_a_working_generator_is_not_blocked(self):
+        from unittest import mock
+        from nms_procgen import locate, systemgen
+        from webapp.routes import ships as ship_routes
+        found = [{"ua": "0x1", "where": "space station"}] * 5
+        with mock.patch.object(systemgen, "confirm", return_value=found), \
+                mock.patch.object(locate, "locate", return_value=[{"ua": "0x1"}]):
+            rows, blocked = ship_routes._origin(0x1234, "fighter", None, 0)
+        self.assertFalse(blocked)
+        self.assertEqual(len(rows), 3)
+
+    def test_a_fixed_model_or_a_seedless_ship_is_neither(self):
+        from webapp.routes import ships as ship_routes
+        self.assertEqual(ship_routes._origin(0x1234, None, None, 0), ([], False))
+        self.assertEqual(ship_routes._origin(0, "fighter", None, 0), ([], False))
+
+
 class OtherPeoplesPCs(unittest.TestCase):
     """The app has to work on a PC that is not the one it was built on."""
 
@@ -2525,6 +2559,34 @@ class ShippedItemsAgreeWithTheGame(unittest.TestCase):
                          "the game was updated: rebuild with items.write_shipped_table()")
 
 
+class ARefreshReadsTheGameAgain(unittest.TestCase):
+    """"Re-read game files" throws the extracted copies away. The next read has to extract them
+    again, not remember the old extraction and report the item tables missing. Runs against a
+    temporary cache, so the real one is never touched."""
+
+    def setUp(self):
+        from nms_save import gamefiles, gameversion
+        self.cache = tempfile.mkdtemp(prefix="refresh_cache_")
+        self.saved = gameversion.CACHE, gamefiles.CACHE
+        gameversion.CACHE = gamefiles.CACHE = self.cache
+        gamefiles.forget()
+
+    def tearDown(self):
+        from nms_save import gamefiles, gameversion
+        gameversion.CACHE, gamefiles.CACHE = self.saved
+        gamefiles.forget()
+        shutil.rmtree(self.cache, ignore_errors=True)
+
+    def test_the_item_tables_are_found_after_a_refresh(self):
+        from nms_save import gamepath, gameversion, items
+        try:
+            before = items.read_game_catalogue()
+        except gamepath.GamePathError as e:
+            self.skipTest(f"no readable game files ({e})")
+        gameversion.refresh(everything=True)
+        self.assertEqual(len(items.read_game_catalogue()), len(before))
+
+
 class ItemsWhenTheArchivesAreLocked(unittest.TestCase):
     """A Game Pass copy can deny reads of the game's archives. Names, types and stack sizes then come
     from the copy shipped with the tool, so the inventory still works. Pictures come from their own shipped copy."""
@@ -2588,6 +2650,277 @@ class ItemsWhenTheArchivesAreLocked(unittest.TestCase):
         self.items.catalogue.cache_clear()
         with self.assertRaises(gamepath.GamePathError):
             self.items.catalogue()
+
+
+def _inv_grid(w, h, valid, cls="C"):
+    """An inventory like the save's, with the first `valid` cells of the grid unlocked."""
+    return {"Width": w, "Height": h, "Class": {"InventoryClass": cls},
+            "ValidSlotIndices": [{"X": i % w, "Y": i // w} for i in range(valid)], "Slots": []}
+
+
+def _ship_entry(filename, cls):
+    return {"Resource": {"Filename": filename}, "Inventory": _inv_grid(7, 18, 0, cls),
+            "Inventory_TechOnly": _inv_grid(7, 9, 0, cls), "Inventory_Cargo": _inv_grid(7, 5, 0, cls)}
+
+
+class ExosuitAndCargoLimits(unittest.TestCase):
+    """Expand and the slot count stop at the limit the game's own tables give. The Exosuit's come from
+    the game's personal inventory balance, and the game gives cargo no slots at all."""
+
+    @classmethod
+    def setUpClass(cls):
+        from nms_save import items
+        cls.items = items
+
+    def save(self, player=None):
+        ps = {"Inventory": _inv_grid(10, 12, 24), "Inventory_TechOnly": _inv_grid(7, 3, 10),
+              "Inventory_Cargo": _inv_grid(7, 5, 0), "FishPlatformInventory": _inv_grid(6, 10, 0),
+              "ShipOwnership": [_ship_entry("MODELS/COMMON/SPACECRAFT/SENTINELSHIP/SENTINELSHIP_PROC.SCENE.MBIN", "S")]}
+        ps.update(player or {})
+        return {"BaseContext": {"PlayerStateData": ps}}
+
+    def expand(self, path, player=None):
+        return self.items.edit_inventory(self.save(player), path, "expand")
+
+    def test_the_exosuit_expands_to_the_game_limit(self):
+        inv = self.expand("Inventory")
+        self.assertEqual((inv["max_slots"], len(inv["valid"])), (48, 48))
+
+    def test_the_exosuit_technology_expands_to_its_limit(self):
+        inv = self.expand("Inventory_TechOnly")
+        self.assertEqual((inv["max_slots"], len(inv["valid"])), (50, 50))
+
+    def test_a_survival_save_has_the_smaller_technology_limit(self):
+        survival = {"DifficultyState": {"Preset": {"DifficultyPresetType": "Survival"}}}
+        self.assertEqual(len(self.expand("Inventory_TechOnly", survival)["valid"]), 14)
+
+    def test_a_custom_preset_uses_the_normal_limit(self):
+        custom = {"DifficultyState": {"Preset": {"DifficultyPresetType": "Custom"}}}
+        self.assertEqual(len(self.expand("Inventory_TechOnly", custom)["valid"]), 50)
+
+    def test_the_slot_count_cannot_pass_the_limit(self):
+        with self.assertRaises(self.items.InventoryError):
+            self.items.edit_inventory(self.save(), "Inventory", "slots", count=49)
+        inv = self.items.edit_inventory(self.save(), "Inventory", "slots", count=48)
+        self.assertEqual(len(inv["valid"]), 48)
+
+    def test_an_unlock_past_the_limit_is_refused(self):
+        full = {"Inventory": _inv_grid(10, 12, 48)}
+        with self.assertRaises(self.items.InventoryError):
+            self.items.edit_inventory(self.save(full), "Inventory", "unlock", x=0, y=5)
+
+    def test_cargo_takes_no_slots(self):
+        inv = self.expand("Inventory_Cargo")
+        self.assertEqual((inv["max_slots"], len(inv["valid"])), (0, 0))
+        with self.assertRaises(self.items.InventoryError):
+            self.items.edit_inventory(self.save(), "Inventory_Cargo", "unlock", x=0, y=0)
+
+    def test_a_ship_takes_its_class_limit_and_no_cargo(self):
+        self.assertEqual(len(self.expand("ShipOwnership.0.Inventory")["valid"]), 120)  # S-class general
+        self.assertEqual(len(self.expand("ShipOwnership.0.Inventory_TechOnly")["valid"]), 60)  # S-class tech
+        self.assertEqual(len(self.expand("ShipOwnership.0.Inventory_Cargo")["valid"]), 0)
+
+    def test_a_storage_the_tables_do_not_cover_expands_to_its_grid(self):
+        inv = self.expand("FishPlatformInventory")
+        self.assertEqual((inv["max_slots"], len(inv["valid"])), (None, 60))
+
+    def test_a_user_mistake_is_not_a_game_error(self):
+        self.assertTrue(issubclass(self.items.InventoryError, ValueError))
+        self.assertFalse(issubclass(self.items.InventoryError, self.items.ItemError))
+
+    def test_locked_archives_use_the_shipped_copy(self):
+        from nms_save import gamepath
+        real = self.items.inventory_caps
+
+        def locked():
+            raise gamepath.GamePathError("the game's archives are locked (test)")
+        self.items.inventory_caps = locked
+        try:
+            self.assertEqual(self.items.slot_limits(), self.items.shipped_limits())
+            self.assertEqual(len(self.expand("Inventory")["valid"]), 48)
+        finally:
+            self.items.inventory_caps = real
+
+    def test_a_changed_table_is_reported_not_covered_by_the_shipped_copy(self):
+        from nms_save import gamemeta
+        real = self.items.inventory_caps
+
+        def changed():
+            raise gamemeta.LayoutMismatch("the inventory table changed (test)")
+        self.items.inventory_caps = changed
+        try:
+            with self.assertRaises(gamemeta.LayoutMismatch):
+                self.items.slot_limits()
+        finally:
+            self.items.inventory_caps = real
+
+    def test_a_view_opens_without_limits_and_an_edit_still_refuses(self):
+        from nms_save import gamepath
+        real = self.items.slot_limits
+
+        def unreadable():
+            raise gamepath.GamePathError("no limits (test)")
+        self.items.slot_limits = unreadable
+        try:
+            self.assertIsNone(self.items.get_inventory(self.save(), "Inventory")["max_slots"])
+            with self.assertRaises(gamepath.GamePathError):
+                self.items.edit_inventory(self.save(), "Inventory", "expand")
+        finally:
+            self.items.slot_limits = real
+
+    def test_the_shipped_limits_agree_with_the_game(self):
+        from nms_save import gamepath
+        try:
+            live = self.items.inventory_caps()
+        except gamepath.GamePathError:
+            self.skipTest("the game's archives are not readable here")
+        shipped = self.items.shipped_limits()
+        self.assertIsNotNone(shipped)
+        self.assertEqual(shipped["ship"], {k: {kind: tuple(v) for kind, v in rows.items()}
+                                           for k, rows in live["ship"].items()})
+        self.assertEqual(shipped["weapon"], tuple(live["weapon"]))
+        self.assertEqual(shipped["player"], live["player"])
+
+    def test_the_health_page_says_where_the_layouts_came_from(self):
+        from nms_save import gamemeta
+        from webapp.routes import health
+        real = gamemeta.exe_meta
+        try:
+            if isinstance(real(), gamemeta.ExeMeta):
+                self.assertIn("read from NMS.exe", health._layouts_note())
+            gamemeta.exe_meta = lambda: gamemeta.table_meta()
+            self.assertIn("from the stored copy", health._layouts_note())
+        finally:
+            gamemeta.exe_meta = real
+
+
+class GameTablesWhenTheArchivesAreLocked(unittest.TestCase):
+    """The tables read from the game's archives (quest text, the shop, recipes, the corvette build
+    menu, the multi-tool choices) come from the copy shipped with the tool while the archives are
+    locked. A broken read is shown, not covered by that copy."""
+
+    @staticmethod
+    def _locked(*_args, **_kwargs):
+        from nms_save import gamepath
+        raise gamepath.GamePathError("the game's archives are locked (test)")
+
+    def test_the_shipped_tables_are_the_games_own(self):
+        import json
+        from nms_save import extras, gamepath, quests, shipped
+        from nms_procgen import corvette_parts, generator
+        try:
+            missions = quests._read_missions()
+            strings = quests._read_strings()
+            catalogue = corvette_parts._read_catalogue()
+            live = {"shop": extras._read_shop_specials(), "recipes": extras._read_recipes(),
+                    "word_groups": extras._read_word_groups(), "quest_missions": missions,
+                    "corvette_catalogue": catalogue, "corvette_parts": corvette_parts._read_parts()}
+        except gamepath.GamePathError:
+            self.skipTest("the game's archives are not readable here")
+        self.assertEqual(shipped.section("shop"), live["shop"])
+        self.assertEqual(shipped.section("recipes"), live["recipes"])
+        self.assertEqual(shipped.section("word_groups"), live["word_groups"])
+        self.assertEqual(shipped.section("quest_missions"), json.loads(json.dumps(missions)))
+        self.assertEqual(shipped.section("corvette_catalogue"), catalogue)
+        self.assertEqual({pid: {style: path for style, path in pairs}
+                          for pid, pairs in shipped.section("corvette_parts").items()},
+                         live["corvette_parts"])
+        quest_text = shipped.section("quest_text")
+        self.assertTrue(quest_text and all(strings[k] == v for k, v in quest_text.items()))
+        self.assertEqual(set(shipped.section("corvette_drawable")),
+                         {m for m in catalogue if corvette_parts._drawable_live(m)})
+        for kind in generator.TOOLS:
+            self.assertEqual(shipped.section("multitool_types")[kind], shipped._tool_facts(kind), kind)
+
+    def test_the_shipped_tables_are_from_the_installed_build(self):
+        from nms_save import gamepath, items, shipped
+        try:
+            stamp = items.exe_stamp()
+        except gamepath.GamePathError:
+            self.skipTest("the game's exe is not readable here")
+        self.assertEqual(shipped.section("exe_build"), stamp,
+                         "the game changed since game_tables.json was made: rebuild it with shipped.write()")
+
+    def test_locked_archives_use_the_shipped_tables(self):
+        from unittest import mock
+        from nms_save import extras, quests, shipped
+        from nms_procgen import corvette_parts
+        public = [
+            (extras, "shop_specials", "_read_shop_specials"),
+            (extras, "recipes", "_read_recipes"),
+            (extras, "word_groups", "_read_word_groups"),
+            (quests, "missions", "_read_missions"),
+            (quests, "strings", "_read_strings"),
+            (corvette_parts, "catalogue", "_read_catalogue"),
+            (corvette_parts, "parts", "_read_parts"),
+        ]
+        for mod, public_name, live_name in public:
+            fn = getattr(mod, public_name)
+            fn.cache_clear()
+            try:
+                with mock.patch.object(mod, live_name, side_effect=self._locked):
+                    got = fn()
+            finally:
+                fn.cache_clear()
+            self.assertTrue(got, public_name)
+        with mock.patch.object(quests, "_read_missions", side_effect=self._locked):
+            quests.missions.cache_clear()
+            try:
+                self.assertIn("ACT1_STEP1", quests.missions())
+            finally:
+                quests.missions.cache_clear()
+        with mock.patch.object(corvette_parts, "_read_parts", side_effect=self._locked):
+            corvette_parts.parts.cache_clear()
+            try:
+                styles = {s for models in corvette_parts.parts().values() for s in models}
+                self.assertTrue(styles and all(isinstance(s, int) for s in styles))
+            finally:
+                corvette_parts.parts.cache_clear()
+        drawable = shipped.section("corvette_drawable")
+        with mock.patch.object(corvette_parts, "_drawable_live", side_effect=self._locked):
+            corvette_parts.drawable.cache_clear()
+            try:
+                self.assertTrue(corvette_parts.drawable("^" + drawable[0]))
+                self.assertFalse(corvette_parts.drawable("NOT_A_REAL_MODULE"))
+            finally:
+                corvette_parts.drawable.cache_clear()
+
+    def test_locked_archives_give_the_shipped_multitool_choices(self):
+        from unittest import mock
+        from nms_save import shipped
+        from nms_procgen import textures
+        from webapp.routes import designer
+        copy = shipped.section("multitool_types")
+        with mock.patch.object(textures, "seed_paints", side_effect=self._locked), \
+                mock.patch.object(designer, "choices_in", side_effect=self._locked):
+            for kind in designer.TOOL_CHOICES:
+                choices, painted, alts = designer._tool_facts(kind)
+                self.assertEqual((choices, painted, sorted(alts)),
+                                 (copy[kind]["choices"], copy[kind]["painted"], copy[kind]["alts"]), kind)
+
+    def test_a_missing_copy_shows_the_locked_error(self):
+        from unittest import mock
+        from nms_save import extras, gamepath, shipped
+        extras.shop_specials.cache_clear()
+        try:
+            with mock.patch.object(extras, "_read_shop_specials", side_effect=self._locked), \
+                    mock.patch.object(shipped, "section", return_value=None):
+                with self.assertRaises(gamepath.GamePathError):
+                    extras.shop_specials()
+        finally:
+            extras.shop_specials.cache_clear()
+
+    def test_a_broken_read_is_shown_not_covered_by_the_copy(self):
+        from unittest import mock
+        from nms_save import extras, gamefiles
+        broken = gamefiles.GameFileError("the game archives could not be read to the end (test)")
+        extras.recipes.cache_clear()
+        try:
+            with mock.patch.object(extras, "_read_recipes", side_effect=broken):
+                with self.assertRaises(gamefiles.GameFileError):
+                    extras.recipes()
+        finally:
+            extras.recipes.cache_clear()
 
 
 class ShippedPicturesAgreeWithTheGame(unittest.TestCase):

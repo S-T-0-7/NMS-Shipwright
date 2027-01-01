@@ -7,10 +7,12 @@ import warnings
 from flask import Blueprint, jsonify, request
 
 from nms_procgen import locate, systemgen, textures
+from nms_procgen.exeaddr import AddressError
 from nms_save import items, locator, player, ships
+from nms_save.gamemeta import MetaError
 
-from webapp.common import (PALETTES, SHIP_LABELS, SHIP_MODELS, SPECIAL_SHIPS, body, game_running, model_filename,
-                           open_save, ship_alias, write)
+from webapp.common import (GAME_DATA_ERRORS, PALETTES, SHIP_LABELS, SHIP_MODELS, SPECIAL_SHIPS, body, game_running,
+                           model_filename, open_save, ship_alias, write)
 from webapp.version import VERSION
 
 bp = Blueprint("ships", __name__)
@@ -57,6 +59,20 @@ def api_saves_why():
     return jsonify({"detail": detail})
 
 
+def _origin(seed, alias, known, galaxy):
+    """The star systems that make this ship's seed, as (rows, blocked).
+
+    `blocked` means the game's own generator could not run here (NMS.exe locked or missing), so
+    nothing was checked. That is not the same as "no system makes this seed", and the page says so.
+    """
+    if not (alias and seed):
+        return [], False
+    try:
+        return systemgen.confirm(seed, locate.locate(seed, known_systems=known, galaxy=galaxy))[:3], False
+    except (MetaError, AddressError) + GAME_DATA_ERRORS:
+        return [], True
+
+
 def ship_list(readable):
     """The My Ships payload, from a save already open.
 
@@ -69,14 +85,13 @@ def ship_list(readable):
     out = []
     for s in ships.list_ships(readable):
         alias = ship_alias(s.filename) if s.is_procedural else None
-        origin = (systemgen.confirm(s.seed, locate.locate(s.seed, known_systems=known, galaxy=galaxy))
-                  if alias and s.seed else [])
+        origin, blocked = _origin(s.seed, alias, known, galaxy)
         out.append({"index": s.index, "name": s.name, "filename": s.filename, "seed": s.seed, "ship": alias,
                     "category": SHIP_LABELS.get(alias, s.category_guess), "is_procedural": s.is_procedural,
                     "is_golden_vector": s.is_golden_vector, "primary": s.index == primary,
                     "paint": ships.get_ship_paint(readable, s.index),
                     "wrong_tech": ships.wrong_core_tech(s.raw),
-                    "origin": origin[:3]})
+                    "origin": origin, "origin_blocked": blocked})
     entries = readable["BaseContext"]["PlayerStateData"]["ShipOwnership"]
     empty = [i for i, e in enumerate(entries) if not e.get("Resource", {}).get("Filename")]
     # Ships in storage are shown and drawn, but not edited: writing one back means reaching

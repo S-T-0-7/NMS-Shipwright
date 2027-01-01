@@ -19,6 +19,15 @@ def _check(name, need, fn):
         return {"name": name, "needed_for": need, "ok": False, "detail": f"{type(e).__name__}: {e}"}
 
 
+def _layouts_note():
+    """Say where the class layouts came from: NMS.exe itself, or the copy stored with the tool."""
+    from nms_save import gamemeta
+    meta = gamemeta.exe_meta()
+    where = ("read from NMS.exe" if isinstance(meta, gamemeta.ExeMeta)
+             else "from the stored copy (NMS.exe cannot be read here)")
+    return f"{len(meta.layout('cGcProductData').fields)} fields {where}"
+
+
 def _save_format():
     """Read the newest save and confirm the fields the tool relies on are still there."""
     saves = locator.find_saves()
@@ -48,13 +57,11 @@ def _gen_addresses():
 
 def health(deep=False):
     from nms_procgen import model3d
-    from nms_save.gamemeta import exe_meta
     state = _check("Game install", "everything", lambda: f"{gamepath.require()} -- build "
                                                          f"{gameversion.build_id()['exe'][0]} bytes, "
                                                          f"{gameversion.build_id()['paks']} archives")
     checks = [state,
-              _check("Game code layouts", "quests, items, 3D models",
-                     lambda: f"{len(exe_meta().layout('cGcProductData').fields)} fields read from NMS.exe"),
+              _check("Game code layouts", "quests, items, 3D models", _layouts_note),
               _check("Item tables", "inventory, unlocks", lambda: f"{len(items.catalogue())} items"),
               _check("Language text", "quest and item names", lambda: f"{len(quests.strings())} lines"),
               _check("Quest tables", "quest skipping", lambda: f"{len(quests.missions())} quests"),

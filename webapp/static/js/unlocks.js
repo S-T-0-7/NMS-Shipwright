@@ -68,7 +68,6 @@ async function loadFleet() {
 async function loadMultitools() {
   if (!S.path) return;
   const d = await extras();
-  await loadToolBuilder();          // fills the Kind list and the "put it on" target first
   // The look -- shape and colours -- is changed in the builder below, where it can be previewed,
   // so the card shows the seed but does not edit it blind; "Edit look" opens the builder on this
   // tool. Only the name and class, which the builder does not touch, stay here.
@@ -85,6 +84,14 @@ async function loadMultitools() {
   $('#uTools').querySelectorAll('img[data-thumb]').forEach(img => {
     if (!img.dataset.done) { img.dataset.done = '1'; thumbInto(img, img.dataset.thumb, img.dataset.seed); }
   });
+  // The builder comes after the list. Its parts can need the game's files, and when they are locked
+  // it says so in its own box instead of holding the save's tools back (the next visit tries again).
+  try {
+    await loadToolBuilder();          // fills the Kind list and the "put it on" target
+  } catch (e) {
+    delete $('#mbTree').dataset.built;  // so the next visit reads the parts again
+    $('#mbTree').innerHTML = `<p class="muted" style="margin:0">${esc(e.message)}</p>`;
+  }
 }
 
 async function loadCompanions() {
