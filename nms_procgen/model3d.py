@@ -273,6 +273,7 @@ def _convert(geo: bytes, data: bytes) -> dict:
     four more that are the texture coordinates. Only the first three were ever read.
     """
     G, MD, VL, VE = _layouts()
+    gamemeta.check(G, geo, "geometry")
     lay = 0x20 + G.off("PositionVertexLayout")
     stride = i32(geo, lay + VL.off("Stride"))
     base, n = array(geo, lay + VL.off("VertexElements"))
@@ -451,7 +452,10 @@ def _skinned(geometry: str) -> bool:
         if not geo:
             return False
         G, _, _, _ = _layouts()
+        gamemeta.check(G, geo, geometry)
         return bool(array(geo, 0x20 + G.off("SkinMatrixLayout"))[1])
+    except gamemeta.LayoutMismatch:
+        raise           # a file from another layout must not be guessed at as unskinned
     except Exception:
         return False
 

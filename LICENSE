@@ -23,6 +23,7 @@ SOFTWARE.
 ---
 
 This project isn't affiliated with Hello Games in any way, and they haven't
-endorsed it. No Man's Sky is their trademark, not mine. No game files ship with
-this repo or the built app -- it reads whatever it needs from your own copy of
-the game when you run it.
+endorsed it. No Man's Sky is their trademark, not mine. Three files here are taken from the game, so the MIT License above does not cover them:
+the item pictures (nms_save/item_pictures.zip), the item names and types
+(nms_save/items_table.json) and the class layouts (nms_save/layouts.json). Everything else the
+app needs is read from your own copy of the game when you run it.

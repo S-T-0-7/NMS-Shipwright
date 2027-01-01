@@ -7,10 +7,12 @@ Inventories are addressed by a path from PlayerStateData, e.g. "Inventory",
 from __future__ import annotations
 
 import functools
+import json
 import os
 import re
+import struct
 
-from . import gamefiles, gamemeta, quests
+from . import gamefiles, gamemeta, gamepath, quests
 from .gamefiles import array, cstr, i32, read, vstr
 
 TABLES = {  # save InventoryType -> (table file, table class, row class)
@@ -37,7 +39,23 @@ def _english(loc_id: str) -> str:
 
 @functools.lru_cache(maxsize=1)
 def catalogue() -> dict:
-    """{id: {"id", "type", "name", "stack", "charge", "chargeable", "upgrade", "group"}} for every item."""
+    """{id: {"id", "type", "name", "stack", "charge", "chargeable", "upgrade", "group"}} for every item.
+
+    Read from the game's own tables while its archives can be read. When they are locked (a Game
+    Pass copy), the copy shipped with the tool stands in: the same names, types and stack sizes.
+    The pictures have their own shipped copy (see icons.py).
+    """
+    try:
+        return read_game_catalogue()
+    except gamepath.GamePathError:
+        shipped = shipped_table()
+        if shipped is None:
+            raise
+        return shipped["items"]
+
+
+def read_game_catalogue() -> dict:
+    """The same table read from the game's files. Slow, so catalogue() keeps the result."""
     meta = gamemeta.exe_meta()
     folder = gamefiles.extract(os.path.join(gamefiles.CACHE, "tables"),
                                [f"metadata/reality/tables/{t[0]}*" for t in TABLES.values()]
@@ -82,6 +100,48 @@ def catalogue() -> dict:
     if not out:
         raise ItemError("item tables not found in the game files")
     return out
+
+
+TABLE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "items_table.json")
+
+
+@functools.lru_cache(maxsize=1)
+def shipped_table() -> dict | None:
+    """The copy of the item tables shipped with the tool (items_table.json), or None if it is missing."""
+    try:
+        with open(TABLE_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get("items"), dict) else None
+
+
+def exe_stamp() -> dict:
+    """Which build the exe is, recorded the way layouts.json records it: the PE date and the size in bytes."""
+    path = gamefiles.readable_exe()
+    with open(path, "rb") as f:
+        f.seek(0x3C)                        # where the PE header starts
+        pe = struct.unpack("<I", f.read(4))[0]
+        f.seek(pe + 8)                      # TimeDateStamp, after "PE\0\0" and the machine and section count
+        stamp = struct.unpack("<I", f.read(4))[0]
+    return {"timestamp": stamp, "bytes": os.path.getsize(path)}
+
+
+def write_shipped_table(path: str = TABLE_FILE) -> int:
+    """Rebuild the shipped copy from the installed game. Run it after every game update, while the
+    archives can be read:  python -c "from nms_save import items; items.write_shipped_table()"
+    Returns how many items were written.
+    """
+    cat = read_game_catalogue()
+    rows = [json.dumps(k) + ": " + json.dumps(cat[k], sort_keys=True) for k in sorted(cat)]
+    tmp = path + ".part"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write('{\n"exe_build": ' + json.dumps(exe_stamp()) + ',\n"items": {\n')
+        f.write(",\n".join(rows))
+        f.write("\n}\n}\n")
+    os.replace(tmp, path)
+    shipped_table.cache_clear()
+    return len(cat)
 
 
 def item(iid: str) -> dict:

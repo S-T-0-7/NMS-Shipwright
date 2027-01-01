@@ -45,6 +45,17 @@ class MetaError(RuntimeError):
     pass
 
 
+class ExeBlocked(MetaError):
+    """NMS.exe cannot be read here (locked or missing) and no stored layouts are available."""
+
+
+class LayoutMismatch(MetaError):
+    """A game file was written for a layout this tool does not know: the game was probably updated."""
+
+
+TABLE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "layouts.json")
+
+
 class ClassLayout:
     def __init__(self, name, name_hash, guid, size, fields):
         self.name, self.name_hash, self.guid, self.size, self.fields = name, name_hash, guid, size, fields
@@ -144,10 +155,72 @@ class ExeMeta:
         return ClassLayout(name, name_hash, guid, size, fields)
 
 
+class TableMeta:
+    """The class layouts stored in layouts.json, used when NMS.exe cannot be read.
+
+    Same interface as ExeMeta for layout() and element(). Each layout carries the GUID the game
+    writes into the files of that class, and check() refuses a file whose GUID differs, so a layout
+    that changed in a game update is reported rather than read with stale offsets.
+    """
+
+    def __init__(self, data: dict):
+        self.build = (data["exe_build"]["timestamp"], data["exe_build"]["bytes"])
+        self._classes = {}
+        for c in data["classes"]:
+            fields = {f: dict(v, **{"class": None}) for f, v in c["fields_all"].items()}
+            self._classes[c["name"]] = ClassLayout(c["name"], int(c["name_hash"], 16),
+                                                   int(c["layout_guid"], 16), c["size"], fields)
+        self._links = {(e["parent"], e["field"]): e["child"] for e in data["element_links"]}
+
+    def layout(self, name) -> ClassLayout:
+        try:
+            return self._classes[name]
+        except KeyError:
+            raise MetaError(f"{name} is not in the stored layouts for this tool -- the tool needs "
+                            "updating for this game version.") from None
+
+    def element(self, layout, field) -> ClassLayout:
+        child = self._links.get((layout.name, field))
+        if child is None:
+            raise MetaError(f"{layout.name}.{field} has no stored element layout -- the tool needs "
+                            "updating for this game version.")
+        return self.layout(child)
+
+
+@functools.lru_cache(maxsize=1)
+def table_meta() -> TableMeta:
+    """The stored layouts, or MetaError if the file is missing or unreadable."""
+    import json
+    try:
+        with open(TABLE_FILE, encoding="utf-8") as f:
+            return TableMeta(json.load(f))
+    except (OSError, ValueError, KeyError) as e:
+        raise MetaError(f"The stored game layouts could not be read ({e}).") from e
+
+
+def check(layout: ClassLayout, data: bytes, path: str) -> None:
+    """Refuse a game file unless its header names the layout GUID held for its class.
+
+    Without this, offsets from one layout would be applied to bytes written for another, and the
+    reader would return wrong values without saying so.
+    """
+    if not layout.matches(data):
+        raise LayoutMismatch(f"{os.path.basename(path)} is not in a layout this tool knows "
+                             "(the game was probably updated).")
+
+
 @functools.lru_cache(maxsize=1)
 def exe_meta():
+    """The reflection data: read live from NMS.exe when it can be read, else the stored layouts.
+
+    A Game Pass copy's exe is locked, but the stored layouts cover everything the tool reads from it,
+    and every file read still goes through check() first.
+    """
     from . import gamefiles
     try:
         return ExeMeta(gamefiles.readable_exe())   # live if it reads, else the kept mirror
     except gamepath.GamePathError as e:
-        raise MetaError(str(e)) from e
+        try:
+            return table_meta()
+        except MetaError:
+            raise ExeBlocked(str(e)) from e

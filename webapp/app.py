@@ -35,13 +35,13 @@ def on_error(e):
         return e
     from nms_procgen.exeaddr import AddressError
     from nms_save import gamepath
-    from nms_save.gamemeta import MetaError
+    from nms_save.gamemeta import ExeBlocked, MetaError
     if isinstance(e, (MetaError, AddressError) + GAME_DATA_ERRORS):
         out = {"ok": False, "error": str(e), "game_data": True}
         # A path/permission problem already says exactly what's wrong (wrong folder, or a blocked
         # install). The "probably updated, press Re-read game files" hint only fits the data and
-        # version errors, and is misleading on a GamePathError -- so leave it off there.
-        if not isinstance(e, gamepath.GamePathError):
+        # version errors, and is misleading on a GamePathError or an ExeBlocked -- leave it off there.
+        if not isinstance(e, (gamepath.GamePathError, ExeBlocked)):
             out["hint"] = UPDATE_HINT
         return jsonify(out), 503
     code = 409 if isinstance(e, GameRunning) else 400 if isinstance(e, (ValueError, ships.ShipLookupError)) else 500

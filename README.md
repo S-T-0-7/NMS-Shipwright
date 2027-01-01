@@ -160,8 +160,8 @@ The workflow checks the tag matches `VERSION`, builds the installer, and publish
 
 ## What is not included
 
-No game files are shipped with this app, and none are redistributed. Ship part data, item tables,
-3D models and language text are all read from your own installed copy of No Man's Sky at runtime.
+This app ships three copies taken from the game: item names and types (`nms_save/items_table.json`), class layouts (`nms_save/layouts.json`), and the item pictures (`nms_save/item_pictures.zip`, Hello Games' artwork). Part data,
+3D models and language text are read from your own installed copy of No Man's Sky at runtime.
 
 The app uses [hgpaktool](https://pypi.org/project/hgpaktool/) to read the game's archives and
 [Unicorn](https://www.unicorn-engine.org/) to run the game's own generator code offline.

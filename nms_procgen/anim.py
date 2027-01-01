@@ -139,6 +139,7 @@ def pose_locals(anim_path: str, frame: int = -1) -> dict:
         return {}
     b = read(full)
     meta, node_lay, frame_lay = _layouts()
+    gamemeta.check(meta, b, full)
     R = 0x20
     frame_count = i32(b, R + meta.off("FrameCount"))
     node_count = i32(b, R + meta.off("NodeCount"))

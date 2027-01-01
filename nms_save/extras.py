@@ -50,8 +50,11 @@ def recipes() -> dict:
     meta = gamemeta.exe_meta()
     folder = gamefiles.extract(os.path.join(gamefiles.CACHE, "tables"),
                                ["metadata/reality/tables/nms_reality_gcrecipetable.mbin*"], "NMSARC.Precache.pak")
-    row = meta.element(meta.layout("cGcRecipeTable"), "Table")
-    b = read(os.path.join(folder, "nms_reality_gcrecipetable.mbin"))
+    table = meta.layout("cGcRecipeTable")
+    row = meta.element(table, "Table")
+    path = os.path.join(folder, "nms_reality_gcrecipetable.mbin")
+    b = read(path)
+    gamemeta.check(table, b, path)
     base, n = array(b, 0x20)
     out = {}
     for k in range(n):

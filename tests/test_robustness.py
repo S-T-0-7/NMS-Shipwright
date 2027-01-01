@@ -2448,9 +2448,9 @@ class AStoreCopyKeepsWorkingAfterTheAclReverts(unittest.TestCase):
         finally:
             gp._can_read = original
 
-    def test_exe_meta_reports_a_locked_exe_as_a_metadata_error_not_a_crash(self):
-        """With no readable exe and no mirror, the reflection reader must raise its own MetaError
-        carrying the install-blocked advice, not a raw OSError."""
+    def test_a_locked_exe_falls_back_to_the_stored_layouts(self):
+        """With no readable exe and no mirror, the reflection reader uses the layouts stored with the
+        tool. The files it then reads are still checked against those layouts by GUID."""
         from nms_save import gamemeta
         gp, gf = self.gamepath, self.gamefiles
         for name in os.listdir(gf.CACHE):
@@ -2459,12 +2459,180 @@ class AStoreCopyKeepsWorkingAfterTheAclReverts(unittest.TestCase):
         try:
             self._deny()
             gamemeta.exe_meta.cache_clear()
-            with self.assertRaises(gamemeta.MetaError) as caught:
-                gamemeta.exe_meta()
-            self.assertIn("blocking", str(caught.exception))
+            meta = gamemeta.exe_meta()
+            self.assertIsInstance(meta, gamemeta.TableMeta)
+            tl = meta.layout("cTkProceduralTextureList")
+            self.assertEqual(0x2548C70C5DE57F08, tl.guid)
+            self.assertEqual("cTkProceduralTextureLayer", meta.element(tl, "Layers").name)
         finally:
             gp._can_read = original
             gamemeta.exe_meta.cache_clear()
+
+    def test_a_file_written_for_another_layout_is_refused(self):
+        """Offsets from one layout must never be applied to bytes written for another."""
+        import struct
+        from nms_save import gamemeta
+        tl = gamemeta.table_meta().layout("cTkProceduralTextureList")
+        header = lambda guid: b"\0" * 0x0C + struct.pack("<IQ", tl.name_hash & 0xFFFFFFFF, guid) + b"\0" * 0x10
+        gamemeta.check(tl, header(tl.guid), "right.texture.mbin")            # same layout: accepted
+        with self.assertRaises(gamemeta.LayoutMismatch) as caught:
+            gamemeta.check(tl, header(tl.guid ^ 1), "changed.texture.mbin")  # another layout: refused
+        self.assertIn("changed.texture.mbin", str(caught.exception))
+        self.assertIn("probably updated", str(caught.exception))
+
+
+class StoredLayoutsAgreeWithTheExe(unittest.TestCase):
+    """The layouts shipped in nms_save/layouts.json must be exactly the exe's. Skipped where the
+    game is not installed, since there is then no exe to compare against."""
+
+    def test_every_stored_class_matches_the_live_exe(self):
+        from nms_save import gamemeta, gamepath
+        folder = gamepath.find()
+        if not folder:
+            self.skipTest("no readable No Man's Sky install to compare against")
+        live = gamemeta.ExeMeta(os.path.join(folder, "Binaries", "NMS.exe"))
+        stored = gamemeta.table_meta()
+        for name, s in stored._classes.items():
+            e = live.layout(name)
+            self.assertEqual((e.name_hash, e.guid, e.size), (s.name_hash, s.guid, s.size), name)
+            for f, info in e.fields.items():
+                got = s.fields[f]
+                self.assertEqual((info["offset"], info["size"], info["count"], info["type"]),
+                                 (got["offset"], got["size"], got["count"], got["type"]), f"{name}.{f}")
+
+
+class ShippedItemsAgreeWithTheGame(unittest.TestCase):
+    """The item copy in nms_save/items_table.json must be exactly what the installed game gives, and
+    must come from its build. Skipped where the game's files cannot be read to compare against."""
+
+    def test_the_shipped_items_are_the_games_items(self):
+        from nms_save import gamepath, items
+        try:
+            live = items.read_game_catalogue()
+        except gamepath.GamePathError as e:
+            self.skipTest(f"no readable game files to compare against ({e})")
+        shipped = items.shipped_table()
+        self.assertIsNotNone(shipped, "nms_save/items_table.json is missing or unreadable")
+        self.assertEqual(shipped["items"], live)
+
+    def test_the_shipped_items_are_from_the_installed_build(self):
+        from nms_save import gamepath, items
+        try:
+            now = items.exe_stamp()
+        except gamepath.GamePathError as e:
+            self.skipTest(f"no readable exe to compare against ({e})")
+        self.assertEqual(items.shipped_table()["exe_build"], now,
+                         "the game was updated: rebuild with items.write_shipped_table()")
+
+
+class ItemsWhenTheArchivesAreLocked(unittest.TestCase):
+    """A Game Pass copy can deny reads of the game's archives. Names, types and stack sizes then come
+    from the copy shipped with the tool, so the inventory still works. Pictures come from their own shipped copy."""
+
+    def setUp(self):
+        from nms_save import gamefiles, gamepath, icons, items
+        self.gamefiles, self.icons, self.items = gamefiles, icons, items
+        self.saved = (gamefiles.banks, items.read_game_catalogue, items.TABLE_FILE, icons.CACHE)
+
+        def locked(*_args, **_kwargs):
+            raise gamepath.GamePathError("the game's archives are locked (test)")
+        gamefiles.banks = locked
+        items.read_game_catalogue = locked
+        self.tmp = tempfile.TemporaryDirectory()
+        icons.CACHE = self.tmp.name
+        items.catalogue.cache_clear()
+        items.shipped_table.cache_clear()
+
+    def tearDown(self):
+        g, i, ic = self.gamefiles, self.items, self.icons
+        g.banks, i.read_game_catalogue, i.TABLE_FILE, ic.CACHE = self.saved
+        i.catalogue.cache_clear()
+        i.shipped_table.cache_clear()
+        self.tmp.cleanup()
+
+    def test_names_and_types_come_from_the_shipped_copy(self):
+        shipped = self.items.shipped_table()
+        self.assertIsNotNone(shipped)
+        self.assertEqual(self.items.item("^FUEL1"), shipped["items"]["FUEL1"])
+        self.assertEqual(shipped["items"]["FUEL1"]["type"], "Substance")
+
+    def test_the_inventory_can_add_a_new_item(self):
+        save = {"BaseContext": {"PlayerStateData": {"Inventory": {
+            "Width": 2, "Height": 1, "Class": {"InventoryClass": "C"},
+            "ValidSlotIndices": [{"X": 0, "Y": 0}, {"X": 1, "Y": 0}], "Slots": []}}}}
+        inv = self.items.edit_inventory(save, "Inventory", "set", x=1, y=0, id="^FUEL1", amount=50)
+        slot = next(s for s in inv["slots"] if (s["x"], s["y"]) == (1, 0))
+        self.assertEqual((slot["id"], slot["type"], slot["amount"]), ("^FUEL1", "Substance", 50))
+        self.assertEqual(slot["name"], self.items.shipped_table()["items"]["FUEL1"]["name"])
+
+    def test_search_finds_items_by_id(self):
+        self.assertIn("FUEL1", [it["id"] for it in self.items.search_items("fuel1")])
+
+    def test_a_locked_install_gets_the_shipped_picture(self):
+        import io
+        from PIL import Image
+        for size in (64, 128):
+            data = self.icons.png("^FUEL1", size)
+            self.assertEqual(Image.open(io.BytesIO(data)).size, (size, size))
+
+    def test_a_picture_the_tool_does_not_carry_is_an_icon_error(self):
+        from unittest import mock
+        with mock.patch.object(self.icons, "icon_path", return_value="TEXTURES/UI/NOT/SHIPPED.DDS"):
+            with self.assertRaises(self.icons.IconError):
+                self.icons.png("^FUEL1", 64)
+
+    def test_without_the_shipped_copy_the_game_error_still_comes_back(self):
+        from nms_save import gamepath
+        self.items.TABLE_FILE = os.path.join(self.tmp.name, "missing.json")
+        self.items.shipped_table.cache_clear()
+        self.items.catalogue.cache_clear()
+        with self.assertRaises(gamepath.GamePathError):
+            self.items.catalogue()
+
+
+class ShippedPicturesAgreeWithTheGame(unittest.TestCase):
+    """The pictures shipped for locked installs are the game's own, from the installed build."""
+
+    def setUp(self):
+        from nms_save import gamepath, icons, items
+        self.icons, self.items = icons, items
+        try:
+            catalogue = items.read_game_catalogue()
+        except gamepath.GamePathError as e:
+            self.skipTest(f"game files not available: {e}")
+        self.textures = sorted({str(row["icon"]).lower().lstrip("/")
+                                for row in catalogue.values() if row.get("icon")})
+
+    def test_every_texture_the_game_names_has_a_shipped_picture(self):
+        import zipfile
+        with zipfile.ZipFile(self.icons.SHIPPED_PICTURES) as z:
+            names = set(z.namelist()) - {"manifest.json"}
+        self.assertEqual(names, set(self.textures),
+                         "rebuild with icons.write_shipped_pictures() after a game update")
+
+    def test_the_shipped_pictures_are_from_the_installed_build(self):
+        import json
+        import zipfile
+        from nms_save import gamepath
+        try:
+            stamp = self.items.exe_stamp()
+        except (gamepath.GamePathError, OSError) as e:
+            self.skipTest(f"game executable not readable: {e}")
+        with zipfile.ZipFile(self.icons.SHIPPED_PICTURES) as z:
+            manifest = json.loads(z.read("manifest.json"))
+        self.assertEqual(manifest["exe_build"], stamp,
+                         "the game was updated: rebuild with icons.write_shipped_pictures()")
+
+    def test_sample_pictures_match_what_the_game_gives(self):
+        import io
+        import zipfile
+        from PIL import Image
+        with zipfile.ZipFile(self.icons.SHIPPED_PICTURES) as z:
+            for texture in self.textures[::200]:
+                shipped = Image.open(io.BytesIO(z.read(texture))).convert("RGBA")
+                game = Image.open(io.BytesIO(
+                    self.icons._as_png(self.icons._from_pak(texture), self.icons.SHIPPED_SIZE)))
+                self.assertEqual(shipped.tobytes(), game.convert("RGBA").tobytes(), texture)
 
 
 class GamePassSaves(unittest.TestCase):

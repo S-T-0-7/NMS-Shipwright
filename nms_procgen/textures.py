@@ -171,8 +171,7 @@ def texture_list(path):
         return None
     tl, ly, op, pa = _layouts()
     b = read(full)
-    if not tl.matches(b):
-        raise gamefiles.GameFileError(f"{path} doesn't match NMS.exe's layout")
+    gamemeta.check(tl, b, full)
     layers = []
     for i in range(tl.fields["Layers"]["count"] or 8):
         L = 0x20 + tl.off("Layers") + i * ly.size
@@ -272,7 +271,11 @@ def _scene_layouts():
 def _scene(path):
     folder = _dir("scenes", [d + "/*.scene.mbin" for d in DRAWN], "NMSARC.EntitySceneMBIN.pak")
     full = _game_path(folder, path)
-    return read(full) if os.path.exists(full) else None
+    if not os.path.exists(full):
+        return None
+    b = read(full)
+    gamemeta.check(_scene_layouts()[0], b, full)
+    return b
 
 
 def _walk(b, o, keep, out, depth=0):
@@ -301,6 +304,7 @@ def material_lists(path):
         return {}
     _, _, mat, smp = _scene_layouts()
     b = read(full)
+    gamemeta.check(mat, b, full)
     base, n = array(b, 0x20 + mat.off("Samplers"))
     out = {}
     for k in range(n):

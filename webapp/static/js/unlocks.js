@@ -169,8 +169,8 @@ async function loadToolBuilder() {
     `<option value="${m.index}">${esc(m.name || m.type || 'Multi-tool')}${m.active ? ' (equipped)' : ''}</option>`).join('')
     || '<option value="">No multi-tool in this save</option>';
   if ($('#mbTree').dataset.built) return;     // the tree is read once and then kept
+  MB.types = await api('/api/multitool/types');  // if this fails, nothing is marked built: the next visit retries
   $('#mbTree').dataset.built = '1';
-  MB.types = await api('/api/multitool/types');
   /* Two of the game's tools are built out of parts; the rest are one shape each. Keeping them
      apart in the list saves picking one and finding nothing to choose from. */
   const group = (name, ts) => ts.length

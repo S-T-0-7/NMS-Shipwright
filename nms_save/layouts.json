@@ -1,0 +1,2395 @@
+{
+ "exe_build": {
+  "timestamp": 1796058426,
+  "bytes": 89581640
+ },
+ "classes": [
+  {
+   "name": "cGcAlienSpeechEntry",
+   "name_hash": "0xB1C023EB",
+   "layout_guid": "0xDDCA526174838451",
+   "size": 104,
+   "fields_all": {
+    "Id": {
+     "offset": 64,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Text": {
+     "offset": 32,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "Group": {
+     "offset": 0,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "Category": {
+     "offset": 80,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Frequency": {
+     "offset": 84,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "WordInteractEffect": {
+     "offset": 96,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Race": {
+     "offset": 92,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Level": {
+     "offset": 88,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cGcAlienSpeechTable",
+   "name_hash": "0x27475417",
+   "layout_guid": "0x29A23A2F80FBE6D8",
+   "size": 16,
+   "fields_all": {
+    "Table": {
+     "offset": 0,
+     "size": 104,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cGcGenericMissionSequence",
+   "name_hash": "0x7FD50C85",
+   "layout_guid": "0x979A68A50EBCB981",
+   "size": 1920,
+   "fields_all": {
+    "MissionID": {
+     "offset": 1656,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "MissionClass": {
+     "offset": 1808,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "MissionIsCritical": {
+     "offset": 1896,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "MissionObjective": {
+     "offset": 1856,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "MissionTitles": {
+     "offset": 1552,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "MissionSubtitles": {
+     "offset": 1528,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "MissionDescriptions": {
+     "offset": 1336,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "SeasonalLogTextOverrides": {
+     "offset": 1080,
+     "size": 112,
+     "count": 1,
+     "type": 0
+    },
+    "MissionDescSwitchOverride": {
+     "offset": 1824,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "MissionProcDescriptionHeader": {
+     "offset": 1504,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "MissionProcDescriptionA": {
+     "offset": 1432,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "MissionProcDescriptionB": {
+     "offset": 1456,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "MissionProcDescriptionC": {
+     "offset": 1480,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "UseScanEventDetailsInLogInfo": {
+     "offset": 1904,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "UseFirstPurpleSystemDetailsInLogInfo": {
+     "offset": 1903,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "MissionIcon": {
+     "offset": 1360,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "MissionIconSelected": {
+     "offset": 1408,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "MissionIconNotSelected": {
+     "offset": 1384,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "MissionPriority": {
+     "offset": 1816,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "MissionCategory": {
+     "offset": 1804,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "MissionPageHint": {
+     "offset": 1812,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "MissionPageLocID": {
+     "offset": 1272,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "MissionBuildMenuHint": {
+     "offset": 1640,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "MissionHasColourOverride": {
+     "offset": 1895,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "MissionColourOverride": {
+     "offset": 0,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "BeginCheckFrequency": {
+     "offset": 1788,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "WikiMissionBlockedBySeasons": {
+     "offset": 1768,
+     "size": 4,
+     "count": 1,
+     "type": 21
+    },
+    "DefaultItems": {
+     "offset": 1192,
+     "size": 80,
+     "count": 1,
+     "type": 0
+    },
+    "PrefixTitle": {
+     "offset": 1897,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "NextMissionHint": {
+     "offset": 1672,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "MessageComplete": {
+     "offset": 1796,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "MessageStart": {
+     "offset": 1800,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "MissionBoardOptions": {
+     "offset": 904,
+     "size": 176,
+     "count": 1,
+     "type": 0
+    },
+    "AutoStart": {
+     "offset": 1784,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "RestartOnCompletion": {
+     "offset": 1899,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CancelSetsComplete": {
+     "offset": 1889,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Dialog": {
+     "offset": 1608,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "ScanEvents": {
+     "offset": 1704,
+     "size": 1232,
+     "count": 1,
+     "type": 3
+    },
+    "Rewards": {
+     "offset": 1688,
+     "size": 56,
+     "count": 1,
+     "type": 3
+    },
+    "Costs": {
+     "offset": 1592,
+     "size": 128,
+     "count": 1,
+     "type": 3
+    },
+    "TradingDataOverride": {
+     "offset": 16,
+     "size": 888,
+     "count": 1,
+     "type": 0
+    },
+    "StartConditionTest": {
+     "offset": 1820,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "CancelConditionTest": {
+     "offset": 1792,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "StartIsCancel": {
+     "offset": 1900,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "StartingConditions": {
+     "offset": 1736,
+     "size": 16,
+     "count": 1,
+     "type": 4
+    },
+    "CancelingConditions": {
+     "offset": 1576,
+     "size": 16,
+     "count": 1,
+     "type": 4
+    },
+    "FinalStageVersions": {
+     "offset": 1624,
+     "size": 8,
+     "count": 1,
+     "type": 3
+    },
+    "Stages": {
+     "offset": 1720,
+     "size": 32,
+     "count": 1,
+     "type": 3
+    },
+    "ForcesBuildMenuHint": {
+     "offset": 1891,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "IsProceduralAllowed": {
+     "offset": 1893,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "IsRecurring": {
+     "offset": 1894,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "IsLegacy": {
+     "offset": 1892,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BlocksPinning": {
+     "offset": 1888,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CanRenounce": {
+     "offset": 1890,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "UseCommunityMissionForLog": {
+     "offset": 1752,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "TakeCommunityMissionIDFromSeasonData": {
+     "offset": 1901,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "TelemetryUpload": {
+     "offset": 1902,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "UseSeasonTitleOverride": {
+     "offset": 1905,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "RequiresSettlement": {
+     "offset": 1898,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "SettlementAbandonOSD": {
+     "offset": 1304,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cGcGenericMissionVersionProgress",
+   "name_hash": "0x783396CB",
+   "layout_guid": "0x7A3F038F04B08B04",
+   "size": 8,
+   "fields_all": {
+    "Version": {
+     "offset": 4,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Progress": {
+     "offset": 0,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cGcMissionTable",
+   "name_hash": "0x4E2556EB",
+   "layout_guid": "0xB91CD37DE800F14A",
+   "size": 48,
+   "fields_all": {
+    "Missions": {
+     "offset": 0,
+     "size": 1920,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cGcProductData",
+   "name_hash": "0x5C7DD06F",
+   "layout_guid": "0x8876BA689D53A8DE",
+   "size": 768,
+   "fields_all": {
+    "ID": {
+     "offset": 336,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Name": {
+     "offset": 496,
+     "size": 128,
+     "count": 1,
+     "type": 0
+    },
+    "NameLower": {
+     "offset": 624,
+     "size": 128,
+     "count": 1,
+     "type": 0
+    },
+    "Subtitle": {
+     "offset": 368,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Description": {
+     "offset": 288,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "AltDescription": {
+     "offset": 224,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Hint": {
+     "offset": 48,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "BuildableShipTechID": {
+     "offset": 256,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "GroupID": {
+     "offset": 320,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "DebrisFile": {
+     "offset": 16,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "BaseValue": {
+     "offset": 404,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Level": {
+     "offset": 460,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Icon": {
+     "offset": 200,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "HeroIcon": {
+     "offset": 176,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "Colour": {
+     "offset": 0,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Category": {
+     "offset": 408,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Type": {
+     "offset": 488,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Rarity": {
+     "offset": 472,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Legality": {
+     "offset": 456,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Consumable": {
+     "offset": 753,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "ChargeValue": {
+     "offset": 412,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "StackMultiplier": {
+     "offset": 480,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "DefaultCraftAmount": {
+     "offset": 436,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "CraftAmountStepSize": {
+     "offset": 432,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "CraftAmountMultiplier": {
+     "offset": 428,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Requirements": {
+     "offset": 352,
+     "size": 24,
+     "count": 1,
+     "type": 3
+    },
+    "AltRequirements": {
+     "offset": 240,
+     "size": 24,
+     "count": 1,
+     "type": 3
+    },
+    "Cost": {
+     "offset": 384,
+     "size": 20,
+     "count": 1,
+     "type": 0
+    },
+    "RecipeCost": {
+     "offset": 476,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "SpecificChargeOnly": {
+     "offset": 762,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "NormalisedValueOnWorld": {
+     "offset": 468,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "NormalisedValueOffWorld": {
+     "offset": 464,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "TradeCategory": {
+     "offset": 484,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "WikiCategory": {
+     "offset": 492,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "FossilCategory": {
+     "offset": 452,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "CorvettePartCategory": {
+     "offset": 420,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "CorvetteRewardFrequency": {
+     "offset": 424,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "IsCraftable": {
+     "offset": 757,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "DeploysInto": {
+     "offset": 272,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "EconomyInfluenceMultiplier": {
+     "offset": 440,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "PinObjective": {
+     "offset": 80,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "PinObjectiveTip": {
+     "offset": 144,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "PinObjectiveMessage": {
+     "offset": 112,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "PinObjectiveScannableType": {
+     "offset": 761,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "PinObjectiveEasyToRefine": {
+     "offset": 760,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "NeverPinnable": {
+     "offset": 759,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CookingIngredient": {
+     "offset": 754,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CookingValue": {
+     "offset": 416,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "FoodBonusStat": {
+     "offset": 444,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "FoodBonusStatAmount": {
+     "offset": 448,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "GoodForSelling": {
+     "offset": 756,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "GiveRewardOnSpecialPurchase": {
+     "offset": 304,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "EggModifierIngredient": {
+     "offset": 755,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "IsTechbox": {
+     "offset": 758,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CanSendToOtherPlayers": {
+     "offset": 752,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cGcProductTable",
+   "name_hash": "0x06EDC332",
+   "layout_guid": "0xD648571CB22CFD4B",
+   "size": 16,
+   "fields_all": {
+    "Table": {
+     "offset": 0,
+     "size": 768,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cGcRealitySubstanceData",
+   "name_hash": "0x77C00C01",
+   "layout_guid": "0xEF05B7794BA87212",
+   "size": 416,
+   "fields_all": {
+    "Name": {
+     "offset": 308,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "NameLower": {
+     "offset": 340,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "ID": {
+     "offset": 200,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Symbol": {
+     "offset": 372,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "Icon": {
+     "offset": 160,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "DebrisFile": {
+     "offset": 32,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "Subtitle": {
+     "offset": 216,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Description": {
+     "offset": 184,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Colour": {
+     "offset": 0,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "WorldColour": {
+     "offset": 16,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "BaseValue": {
+     "offset": 268,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Category": {
+     "offset": 272,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Rarity": {
+     "offset": 296,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Legality": {
+     "offset": 284,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "ChargeValue": {
+     "offset": 276,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "StackMultiplier": {
+     "offset": 300,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Cost": {
+     "offset": 248,
+     "size": 20,
+     "count": 1,
+     "type": 0
+    },
+    "NormalisedValueOnWorld": {
+     "offset": 292,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "NormalisedValueOffWorld": {
+     "offset": 288,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "TradeCategory": {
+     "offset": 304,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "WikiEnabled": {
+     "offset": 411,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "EconomyInfluenceMultiplier": {
+     "offset": 280,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "PinObjective": {
+     "offset": 64,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "PinObjectiveTip": {
+     "offset": 128,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "PinObjectiveMessage": {
+     "offset": 96,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "PinObjectiveScannableType": {
+     "offset": 410,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "WikiMissionID": {
+     "offset": 232,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "OnlyFoundInPurpleSytems": {
+     "offset": 409,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "OnlyFoundAtSpacePOIs": {
+     "offset": 408,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CookingIngredient": {
+     "offset": 404,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "GoodForSelling": {
+     "offset": 407,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "EasyToRefine": {
+     "offset": 405,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "EggModifierIngredient": {
+     "offset": 406,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cGcRecipeTable",
+   "name_hash": "0x0EDC78ED",
+   "layout_guid": "0xE9CA2FADEBABEC26",
+   "size": 16,
+   "fields_all": {
+    "Table": {
+     "offset": 0,
+     "size": 144,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cGcRefinerRecipe",
+   "name_hash": "0x64E359A8",
+   "layout_guid": "0x6C293EBEB8374B8E",
+   "size": 144,
+   "fields_all": {
+    "Id": {
+     "offset": 0,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "RecipeType": {
+     "offset": 64,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "RecipeName": {
+     "offset": 32,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "TimeToMake": {
+     "offset": 136,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Cooking": {
+     "offset": 140,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Result": {
+     "offset": 96,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "Ingredients": {
+     "offset": 120,
+     "size": 24,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cGcSubstanceTable",
+   "name_hash": "0x7A9FBCC1",
+   "layout_guid": "0x7E06AA18E2BF796D",
+   "size": 32,
+   "fields_all": {
+    "Table": {
+     "offset": 16,
+     "size": 416,
+     "count": 1,
+     "type": 3
+    },
+    "Crafting": {
+     "offset": 0,
+     "size": 88,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cGcTechnology",
+   "name_hash": "0x77AFB727",
+   "layout_guid": "0x56029FADB0EA7881",
+   "size": 736,
+   "fields_all": {
+    "ID": {
+     "offset": 264,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Group": {
+     "offset": 80,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "Name": {
+     "offset": 452,
+     "size": 128,
+     "count": 1,
+     "type": 0
+    },
+    "NameLower": {
+     "offset": 580,
+     "size": 128,
+     "count": 1,
+     "type": 0
+    },
+    "Subtitle": {
+     "offset": 360,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Description": {
+     "offset": 248,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Teach": {
+     "offset": 718,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "HintStart": {
+     "offset": 144,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "HintEnd": {
+     "offset": 112,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "Icon": {
+     "offset": 176,
+     "size": 24,
+     "count": 1,
+     "type": 0
+    },
+    "Colour": {
+     "offset": 0,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Level": {
+     "offset": 428,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Chargeable": {
+     "offset": 710,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "ChargeAmount": {
+     "offset": 408,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "ChargeType": {
+     "offset": 416,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "ChargeBy": {
+     "offset": 216,
+     "size": 16,
+     "count": 1,
+     "type": 16
+    },
+    "ChargeMultiplier": {
+     "offset": 412,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "BuildFullyCharged": {
+     "offset": 709,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "UsesAmmo": {
+     "offset": 720,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "AmmoId": {
+     "offset": 200,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "PrimaryItem": {
+     "offset": 715,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Upgrade": {
+     "offset": 719,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Core": {
+     "offset": 711,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "RepairTech": {
+     "offset": 717,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Procedural": {
+     "offset": 716,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "BrokenSlotTech": {
+     "offset": 708,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Category": {
+     "offset": 404,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Rarity": {
+     "offset": 432,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Value": {
+     "offset": 448,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Requirements": {
+     "offset": 312,
+     "size": 24,
+     "count": 1,
+     "type": 3
+    },
+    "BaseStat": {
+     "offset": 396,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "StatBonuses": {
+     "offset": 344,
+     "size": 12,
+     "count": 1,
+     "type": 3
+    },
+    "RequiredTech": {
+     "offset": 296,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "RequiredLevel": {
+     "offset": 436,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "FocusLocator": {
+     "offset": 48,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "UpgradeColour": {
+     "offset": 32,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "LinkColour": {
+     "offset": 16,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "RewardGroup": {
+     "offset": 328,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "BaseValue": {
+     "offset": 400,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Cost": {
+     "offset": 376,
+     "size": 20,
+     "count": 1,
+     "type": 0
+    },
+    "RequiredRank": {
+     "offset": 440,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "DispensingRace": {
+     "offset": 420,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "FragmentCost": {
+     "offset": 424,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "TechShopRarity": {
+     "offset": 444,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "WikiEnabled": {
+     "offset": 721,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "NeverPinnable": {
+     "offset": 714,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "DamagedDescription": {
+     "offset": 232,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "ParentTechId": {
+     "offset": 280,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "IsTemplate": {
+     "offset": 713,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "ExclusivePrimaryStat": {
+     "offset": 712,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cGcTechnologyTable",
+   "name_hash": "0x14FDBFDE",
+   "layout_guid": "0x9373B1DC2FEEE859",
+   "size": 16,
+   "fields_all": {
+    "Table": {
+     "offset": 0,
+     "size": 736,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cTkAnimMetadata",
+   "name_hash": "0x8E7F1986",
+   "layout_guid": "0xA2744D2D181CDEC5",
+   "size": 96,
+   "fields_all": {
+    "NodeData": {
+     "offset": 64,
+     "size": 32,
+     "count": 1,
+     "type": 3
+    },
+    "AnimFrameData": {
+     "offset": 48,
+     "size": 48,
+     "count": 1,
+     "type": 3
+    },
+    "StillFrameData": {
+     "offset": 0,
+     "size": 48,
+     "count": 1,
+     "type": 0
+    },
+    "FrameCount": {
+     "offset": 80,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "NodeCount": {
+     "offset": 84,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Has30HzFrames": {
+     "offset": 88,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cTkAnimNodeData",
+   "name_hash": "0x6724EB30",
+   "layout_guid": "0x96DAE369FA4D052E",
+   "size": 32,
+   "fields_all": {
+    "Node": {
+     "offset": 0,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "RotIndex": {
+     "offset": 16,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "TransIndex": {
+     "offset": 24,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "ScaleIndex": {
+     "offset": 20,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cTkAnimNodeFrameData",
+   "name_hash": "0xADF5F9C3",
+   "layout_guid": "0xDD8A411B84D2D5DC",
+   "size": 48,
+   "fields_all": {
+    "Rotations": {
+     "offset": 0,
+     "size": 2,
+     "count": 1,
+     "type": 35
+    },
+    "Translations": {
+     "offset": 32,
+     "size": 16,
+     "count": 1,
+     "type": 40
+    },
+    "Scales": {
+     "offset": 16,
+     "size": 16,
+     "count": 1,
+     "type": 40
+    }
+   }
+  },
+  {
+   "name": "cTkGeometryData",
+   "name_hash": "0x819C3220",
+   "layout_guid": "0xDA1F6CA99ADEF6A6",
+   "size": 352,
+   "fields_all": {
+    "VertexCount": {
+     "offset": 348,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "IndexCount": {
+     "offset": 340,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Indices16Bit": {
+     "offset": 344,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "CollisionIndexCount": {
+     "offset": 336,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "JointBindings": {
+     "offset": 128,
+     "size": 104,
+     "count": 1,
+     "type": 3
+    },
+    "JointExtents": {
+     "offset": 144,
+     "size": 48,
+     "count": 1,
+     "type": 3
+    },
+    "JointMirrorPairs": {
+     "offset": 176,
+     "size": 4,
+     "count": 1,
+     "type": 21
+    },
+    "JointMirrorAxes": {
+     "offset": 160,
+     "size": 44,
+     "count": 1,
+     "type": 3
+    },
+    "SkinMatrixLayout": {
+     "offset": 304,
+     "size": 4,
+     "count": 1,
+     "type": 21
+    },
+    "MeshVertRStart": {
+     "offset": 256,
+     "size": 4,
+     "count": 1,
+     "type": 21
+    },
+    "MeshVertREnd": {
+     "offset": 240,
+     "size": 4,
+     "count": 1,
+     "type": 21
+    },
+    "BoundHullVertSt": {
+     "offset": 96,
+     "size": 4,
+     "count": 1,
+     "type": 21
+    },
+    "BoundHullVertEd": {
+     "offset": 64,
+     "size": 4,
+     "count": 1,
+     "type": 21
+    },
+    "MeshBaseSkinMat": {
+     "offset": 224,
+     "size": 4,
+     "count": 1,
+     "type": 21
+    },
+    "MeshAABBMin": {
+     "offset": 208,
+     "size": 16,
+     "count": 1,
+     "type": 41
+    },
+    "MeshAABBMax": {
+     "offset": 192,
+     "size": 16,
+     "count": 1,
+     "type": 41
+    },
+    "BoundHullVerts": {
+     "offset": 80,
+     "size": 16,
+     "count": 1,
+     "type": 41
+    },
+    "ProcGenParentId": {
+     "offset": 288,
+     "size": 4,
+     "count": 1,
+     "type": 21
+    },
+    "ProcGenNodeNames": {
+     "offset": 272,
+     "size": 16,
+     "count": 1,
+     "type": 8
+    },
+    "VertexLayout": {
+     "offset": 32,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "PositionVertexLayout": {
+     "offset": 0,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "IndexBuffer": {
+     "offset": 112,
+     "size": 4,
+     "count": 1,
+     "type": 21
+    },
+    "StreamMetaDataArray": {
+     "offset": 320,
+     "size": 56,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cTkLocalisationEntry",
+   "name_hash": "0xFCFA43A2",
+   "layout_guid": "0xC5793E25293DD4C0",
+   "size": 304,
+   "fields_all": {
+    "Id": {
+     "offset": 0,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "English": {
+     "offset": 64,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "French": {
+     "offset": 80,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Italian": {
+     "offset": 112,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "German": {
+     "offset": 96,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Spanish": {
+     "offset": 240,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Russian": {
+     "offset": 208,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Polish": {
+     "offset": 176,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Dutch": {
+     "offset": 48,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Portuguese": {
+     "offset": 192,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "LatinAmericanSpanish": {
+     "offset": 160,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "BrazilianPortuguese": {
+     "offset": 32,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "SimplifiedChinese": {
+     "offset": 224,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "TraditionalChinese": {
+     "offset": 272,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "TencentChinese": {
+     "offset": 256,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Korean": {
+     "offset": 144,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Japanese": {
+     "offset": 128,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "USEnglish": {
+     "offset": 288,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cTkLocalisationTable",
+   "name_hash": "0xF8DBEB64",
+   "layout_guid": "0xDE95E805E17A7B69",
+   "size": 16,
+   "fields_all": {
+    "Table": {
+     "offset": 0,
+     "size": 304,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cTkMaterialData",
+   "name_hash": "0x4737D48A",
+   "layout_guid": "0x2CEDCCFC38E5F1A9",
+   "size": 168,
+   "fields_all": {
+    "Name": {
+     "offset": 64,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Metamaterial": {
+     "offset": 48,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Class": {
+     "offset": 157,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "TransparencyLayerID": {
+     "offset": 152,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "CastShadow": {
+     "offset": 156,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "DisableZTest": {
+     "offset": 159,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "CreateFur": {
+     "offset": 158,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "EnableLodFade": {
+     "offset": 160,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "UseShaderMill": {
+     "offset": 161,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Link": {
+     "offset": 32,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Shader": {
+     "offset": 96,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Flags": {
+     "offset": 0,
+     "size": 4,
+     "count": 1,
+     "type": 3
+    },
+    "FxFlags": {
+     "offset": 16,
+     "size": 4,
+     "count": 1,
+     "type": 3
+    },
+    "Uniforms_Float": {
+     "offset": 112,
+     "size": 48,
+     "count": 1,
+     "type": 3
+    },
+    "Uniforms_UInt": {
+     "offset": 128,
+     "size": 48,
+     "count": 1,
+     "type": 3
+    },
+    "Samplers": {
+     "offset": 80,
+     "size": 80,
+     "count": 1,
+     "type": 3
+    },
+    "ShaderMillDataHash": {
+     "offset": 144,
+     "size": 8,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cTkMaterialSampler",
+   "name_hash": "0x0A42C786",
+   "layout_guid": "0xFA827B98A13A02B2",
+   "size": 80,
+   "fields_all": {
+    "Name": {
+     "offset": 48,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Map": {
+     "offset": 32,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "IsCube": {
+     "offset": 76,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "UseCompression": {
+     "offset": 78,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "UseMipMaps": {
+     "offset": 79,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "IsSRGB": {
+     "offset": 77,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "MaterialAlternativeId": {
+     "offset": 0,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "TextureAddressMode": {
+     "offset": 68,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "TextureFilterMode": {
+     "offset": 72,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Anisotropy": {
+     "offset": 64,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cTkMeshData",
+   "name_hash": "0x18D05F06",
+   "layout_guid": "0xF365F60180618662",
+   "size": 72,
+   "fields_all": {
+    "IdString": {
+     "offset": 0,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Hash": {
+     "offset": 48,
+     "size": 8,
+     "count": 1,
+     "type": 0
+    },
+    "VertexDataSize": {
+     "offset": 60,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "VertexPositionDataSize": {
+     "offset": 64,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "IndexDataSize": {
+     "offset": 56,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "MeshDataStream": {
+     "offset": 16,
+     "size": 1,
+     "count": 1,
+     "type": 2
+    },
+    "MeshPositionDataStream": {
+     "offset": 32,
+     "size": 1,
+     "count": 1,
+     "type": 2
+    }
+   }
+  },
+  {
+   "name": "cTkPaletteTexture",
+   "name_hash": "0x171D4081",
+   "layout_guid": "0xF1547C8284E2B4D8",
+   "size": 12,
+   "fields_all": {
+    "Palette": {
+     "offset": 8,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "ColourAlt": {
+     "offset": 0,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Index": {
+     "offset": 4,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cTkProceduralTexture",
+   "name_hash": "0x2F1069AA",
+   "layout_guid": "0x7CF8D68EBE26F1D2",
+   "size": 96,
+   "fields_all": {
+    "Name": {
+     "offset": 16,
+     "size": 32,
+     "count": 1,
+     "type": 0
+    },
+    "Palette": {
+     "offset": 64,
+     "size": 12,
+     "count": 1,
+     "type": 0
+    },
+    "Probability": {
+     "offset": 76,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "TextureGameplayUse": {
+     "offset": 80,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Multiply": {
+     "offset": 84,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "OverrideAverageColour": {
+     "offset": 85,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "AverageColour": {
+     "offset": 0,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "TextureName": {
+     "offset": 48,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cTkProceduralTextureLayer",
+   "name_hash": "0x835BEB69",
+   "layout_guid": "0xE895E48F3AC910F7",
+   "size": 72,
+   "fields_all": {
+    "Name": {
+     "offset": 32,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Probability": {
+     "offset": 64,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Group": {
+     "offset": 0,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "SelectToMatchBase": {
+     "offset": 68,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "LinkedLayer": {
+     "offset": 16,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Textures": {
+     "offset": 48,
+     "size": 96,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cTkProceduralTextureList",
+   "name_hash": "0x4CF0C331",
+   "layout_guid": "0x2548C70C5DE57F08",
+   "size": 584,
+   "fields_all": {
+    "AlwaysEnableUnnamedTextureLayers": {
+     "offset": 576,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Layers": {
+     "offset": 0,
+     "size": 72,
+     "count": 8,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cTkSceneNodeAttributeData",
+   "name_hash": "0x9A2C38CB",
+   "layout_guid": "0x20C944F8615BCA79",
+   "size": 32,
+   "fields_all": {
+    "Name": {
+     "offset": 0,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Value": {
+     "offset": 16,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cTkSceneNodeData",
+   "name_hash": "0x3DB87E47",
+   "layout_guid": "0xAD96A863591F02D8",
+   "size": 128,
+   "fields_all": {
+    "Name": {
+     "offset": 48,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "NameHash": {
+     "offset": 116,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Type": {
+     "offset": 64,
+     "size": 16,
+     "count": 1,
+     "type": 0
+    },
+    "Transform": {
+     "offset": 80,
+     "size": 36,
+     "count": 1,
+     "type": 0
+    },
+    "PlatformExclusion": {
+     "offset": 120,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Attributes": {
+     "offset": 0,
+     "size": 32,
+     "count": 1,
+     "type": 3
+    },
+    "InstanceTransforms": {
+     "offset": 32,
+     "size": 64,
+     "count": 1,
+     "type": 3
+    },
+    "Children": {
+     "offset": 16,
+     "size": 128,
+     "count": 1,
+     "type": 3
+    }
+   }
+  },
+  {
+   "name": "cTkVertexElement",
+   "name_hash": "0xC4D67634",
+   "layout_guid": "0x7B45114B1556765A",
+   "size": 12,
+   "fields_all": {
+    "Type": {
+     "offset": 4,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "SemanticID": {
+     "offset": 10,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Normalise": {
+     "offset": 8,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Size": {
+     "offset": 11,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Offset": {
+     "offset": 9,
+     "size": 1,
+     "count": 1,
+     "type": 0
+    },
+    "Instancing": {
+     "offset": 0,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    }
+   }
+  },
+  {
+   "name": "cTkVertexLayout",
+   "name_hash": "0x33314386",
+   "layout_guid": "0x8EA91FEDF878654F",
+   "size": 32,
+   "fields_all": {
+    "ElementCount": {
+     "offset": 24,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "Stride": {
+     "offset": 28,
+     "size": 4,
+     "count": 1,
+     "type": 0
+    },
+    "PlatformData": {
+     "offset": 16,
+     "size": 8,
+     "count": 1,
+     "type": 0
+    },
+    "VertexElements": {
+     "offset": 0,
+     "size": 12,
+     "count": 1,
+     "type": 3
+    }
+   }
+  }
+ ],
+ "element_links": [
+  {
+   "parent": "cGcGenericMissionSequence",
+   "field": "FinalStageVersions",
+   "child": "cGcGenericMissionVersionProgress"
+  },
+  {
+   "parent": "cGcMissionTable",
+   "field": "Missions",
+   "child": "cGcGenericMissionSequence"
+  },
+  {
+   "parent": "cGcRecipeTable",
+   "field": "Table",
+   "child": "cGcRefinerRecipe"
+  },
+  {
+   "parent": "cTkLocalisationTable",
+   "field": "Table",
+   "child": "cTkLocalisationEntry"
+  },
+  {
+   "parent": "cTkMaterialData",
+   "field": "Samplers",
+   "child": "cTkMaterialSampler"
+  },
+  {
+   "parent": "cTkProceduralTexture",
+   "field": "Palette",
+   "child": "cTkPaletteTexture"
+  },
+  {
+   "parent": "cTkProceduralTextureLayer",
+   "field": "Textures",
+   "child": "cTkProceduralTexture"
+  },
+  {
+   "parent": "cTkProceduralTextureList",
+   "field": "Layers",
+   "child": "cTkProceduralTextureLayer"
+  },
+  {
+   "parent": "cTkSceneNodeData",
+   "field": "Attributes",
+   "child": "cTkSceneNodeAttributeData"
+  }
+ ]
+}
