@@ -136,7 +136,7 @@ class GameFileError(RuntimeError):
     pass
 
 
-STAMP_VERSION = 2  # 2: partial extractions are no longer recorded as complete
+STAMP_VERSION = 3  # 2: partial extractions are no longer recorded as complete; 3: a refused write is not a complete copy either
 _VERIFIED: dict = {}  # (folder, patterns) -> stamp already checked in this process
 _LOCKS: dict = {}
 _LOCKS_GUARD = threading.Lock()
@@ -240,11 +240,17 @@ def _extract_locked(dest, patterns, preferred, paks, stamp, stamp_file, keep_dir
                 for name, blob in f.extract(filters=todo):
                     rel = os.path.join(*(name.split("/") if keep_dirs else [os.path.basename(name)]))
                     out = os.path.join(dest, rel)
-                    os.makedirs(os.path.dirname(out), exist_ok=True)
-                    tmp = f"{out}.part"  # write then rename: a reader never sees half a file
-                    with open(tmp, "wb") as fh:
-                        fh.write(blob)
-                    os.replace(tmp, out)
+                    try:
+                        os.makedirs(os.path.dirname(out), exist_ok=True)
+                        tmp = f"{out}.part"  # write then rename: a reader never sees half a file
+                        with open(tmp, "wb") as fh:
+                            fh.write(blob)
+                        os.replace(tmp, out)
+                    except OSError as e:
+                        # Windows answers a path that is too long with the error of a missing file,
+                        # so this is a copy that did not happen, not an archive without the file.
+                        broke.append(f"{name}: could not be written ({e.strerror or type(e).__name__})")
+                        continue
                     files.append(rel)
                     got.update(p for p in todo if _matches(p, name))
         except FileNotFoundError:
@@ -262,7 +268,8 @@ def _extract_locked(dest, patterns, preferred, paks, stamp, stamp_file, keep_dir
                             "If No Man's Sky was just updated, use 'Re-read game files'.")
     if broke:
         raise GameFileError("the game archives could not be read to the end (" + "; ".join(broke[:3]) + "). "
-                            "If No Man's Sky is updating or running, wait for it to finish and try again.")
+                            "If No Man's Sky is updating or running, wait for it to finish and try again. "
+                            "A file that could not be written usually means the tool's folder path is too long.")
     tmp = stamp_file + ".part"
     with open(tmp, "w") as f:
         json.dump({"stamp": stamp, "files": files, "missing": todo}, f)

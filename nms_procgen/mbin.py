@@ -3,6 +3,10 @@ import functools
 import os
 import struct
 
+from nms_save import gamepath
+
+from . import gamepack
+
 _BUNDLED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "gamedata")
 
 
@@ -17,16 +21,25 @@ TREES = {
 }
 
 
+# Read from the stored copy when the archives cannot be read (see gamepack).
+PACKED = "<gamepack>"
+
+
 @functools.lru_cache(maxsize=None)
 def gamedata_dir(tree: str = "spacecraft") -> str:
-    """Folder holding the part descriptions of `tree` (see TREES)."""
+    """Folder holding the part descriptions of `tree` (see TREES), or PACKED for the stored copy."""
     sub = TREES[tree]
     if os.path.isdir(os.path.join(_BUNDLED, *sub.split("/"))):
         return _BUNDLED
     from nms_save import gamefiles
-    return gamefiles.extract(os.path.join(gamefiles.CACHE, "gamedata"),
-                             [sub + "/*.descriptor.mbin"], "NMSARC.EntitySceneMBIN.pak",
-                             keep_dirs=True)
+    try:
+        return gamefiles.extract(os.path.join(gamefiles.CACHE, "gamedata"),
+                                 [sub + "/*.descriptor.mbin"], "NMSARC.EntitySceneMBIN.pak",
+                                 keep_dirs=True)
+    except gamepath.GamePathError:
+        if not gamepack.has("descriptors"):
+            raise
+        return PACKED
 
 
 def tree_of(path: str) -> str:
@@ -81,12 +94,18 @@ def _model_list(b, pos, root_hash):
 
 @functools.lru_cache(maxsize=None)
 def ref_to_descriptor(ref, gamedata=None):
-    """'MODELS/.../X.SCENE.MBIN' -> local path of its X.DESCRIPTOR.MBIN, or None."""
+    """'MODELS/.../X.SCENE.MBIN' -> local path of its X.DESCRIPTOR.MBIN, or None.
+
+    From the stored copy the answer is the descriptor's key in it instead.
+    """
     gamedata = gamedata or gamedata_dir(tree_of(ref))
-    p = ref.lower().replace("/", os.sep)
-    if not p.endswith(".scene.mbin"):
+    rel = ref.lower().replace("\\", "/")
+    if not rel.endswith(".scene.mbin"):
         return None
-    full = os.path.join(gamedata, p[:-len(".scene.mbin")] + ".descriptor.mbin")
+    rel = rel[:-len(".scene.mbin")] + ".descriptor.mbin"
+    if gamedata == PACKED:
+        return rel if rel in _stored_trees() else None
+    full = os.path.join(gamedata, *rel.split("/"))
     return full if os.path.exists(full) else None
 
 
@@ -94,7 +113,38 @@ def ref_to_descriptor(ref, gamedata=None):
 def load_descriptor(path, gamedata=None):
     """Parse a descriptor file (absolute, or relative to gamedata). Cached; don't mutate."""
     if not os.path.isabs(path):
-        path = os.path.join(gamedata or gamedata_dir(tree_of(path)), path)
+        gamedata = gamedata or gamedata_dir(tree_of(path))
+        if gamedata == PACKED:
+            key = path.replace("\\", "/").lower()
+            if key not in _stored_trees():
+                raise FileNotFoundError(f"{path} is not in the stored game data")
+            return _stored_trees()[key]
+        path = os.path.join(gamedata, *path.replace("\\", "/").split("/"))
     with open(path, "rb") as f:
         b = f.read()
     return _model_list(b, 0x20, _u32(b, 12))
+
+
+def _stored_trees() -> dict:
+    """{key: descriptor tree} from the stored copy (see gamepack)."""
+    return gamepack.section("descriptors") or {}
+
+
+def build_descriptors() -> dict:
+    """{key: parsed tree} for every descriptor in TREES, read out of the archives."""
+    from nms_save import gamefiles
+    out = {}
+    for sub in TREES.values():
+        folder = gamefiles.extract(os.path.join(gamefiles.CACHE, "gamedata-pack"),
+                                   [sub + "/*.descriptor.mbin"], "NMSARC.EntitySceneMBIN.pak",
+                                   keep_dirs=True)
+        base = os.path.join(folder, *sub.split("/"))
+        for dirpath, _, names in os.walk(base):
+            for name in names:
+                if name.lower().endswith(".descriptor.mbin"):
+                    full = os.path.join(dirpath, name)
+                    with open(full, "rb") as f:
+                        b = f.read()
+                    key = os.path.relpath(full, folder).replace("\\", "/").lower()
+                    out[key] = _model_list(b, 0x20, _u32(b, 12))
+    return out

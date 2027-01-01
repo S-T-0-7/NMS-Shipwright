@@ -17,8 +17,8 @@ import glob
 import os
 import struct
 
-from nms_save import gamefiles, gamemeta
-from nms_save.gamefiles import array, read, vstr
+from nms_save import gamefiles, gamepath
+from nms_save.gamefiles import read
 
 from . import textures
 
@@ -34,18 +34,6 @@ DXGI = {70: "BC1", 71: "BC1", 72: "BC1", 73: "BC2", 74: "BC2", 75: "BC2", 76: "B
 SRGB = {72, 75, 78, 99}
 
 
-@functools.lru_cache(maxsize=1)
-def _layouts():
-    m = gamemeta.exe_meta()
-    return m.layout("cTkMaterialData"), m.layout("cTkMaterialSampler")
-
-
-@functools.lru_cache(maxsize=1)
-def _materials_dir():
-    return textures._dir("materials", [d + "/*.material.mbin" for d in textures.DRAWN],
-                         "NMSARC.MetadataEtc.pak")
-
-
 @functools.lru_cache(maxsize=4096)
 def maps_for(material: str) -> tuple:
     """The sampler maps of one material, colour map first, as game paths.
@@ -54,17 +42,10 @@ def maps_for(material: str) -> tuple:
     """
     if not material:
         return ()
-    mat, samp = _layouts()
-    path = textures._game_path(_materials_dir(), material)
-    if not os.path.exists(path):
-        return ()
     try:
-        b = read(path)
-        if not mat.matches(b):
-            return ()
-        base, n = array(b, 0x20 + mat.off("Samplers"))
-        return tuple(vstr(b, base + k * samp.size + samp.off("Map")).upper().replace("\\", "/")
-                     for k in range(n))
+        return tuple(m.upper().replace("\\", "/") for m in textures.material_entry(material)["maps"])
+    except gamepath.GamePathError:
+        raise
     except Exception:
         return ()
 

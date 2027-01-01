@@ -19,6 +19,7 @@ import numpy as np
 from nms_save import gamefiles, gamemeta
 from nms_save.gamefiles import array, cstr, f32, i32, read, vstr
 
+from . import gamepack
 from .generator import ROOTS, all_parts, generate, parse_seed
 
 K, C1, C2, M64 = 0x5A76F899, 0x64DD81482CBD31D7, 0xE36AA5C613612997, (1 << 64) - 1
@@ -77,9 +78,8 @@ def _child(st):
     return _mix64((_step(s) << 32) | a), s
 
 
-@functools.lru_cache(maxsize=1)
-def palettes():
-    """[(64 RGBA colours, NumColours)] from BASECOLOURPALETTES.MBIN."""
+def _palettes_live():
+    """[(64 RGBA colours, NumColours)] read from BASECOLOURPALETTES.MBIN."""
     folder = _dir("colours", "metadata/simulation/solarsystem/colours/basecolourpalettes.mbin", "NMSARC.Precache.pak")
     b = read(_game_path(folder, "metadata/simulation/solarsystem/colours/basecolourpalettes.mbin"))
     out = []
@@ -88,6 +88,13 @@ def palettes():
         cols = np.frombuffer(b, np.float32, 256, o).reshape(64, 4)
         out.append((cols, i32(b, o + 0x400)))
     return out
+
+
+@functools.lru_cache(maxsize=1)
+def palettes():
+    """[(64 RGBA colours, NumColours)] from BASECOLOURPALETTES.MBIN, or from the stored copy."""
+    rows = gamepack.read_or_pack("palettes", lambda: [[cols.tolist(), int(n)] for cols, n in _palettes_live()])
+    return [(np.asarray(cols, np.float32).reshape(64, 4), int(n)) for cols, n in rows]
 
 
 def _norm(mode, i):
@@ -162,8 +169,7 @@ def _layouts():
     return tl, layer, opt, pal
 
 
-@functools.lru_cache(maxsize=None)
-def texture_list(path):
+def _texture_list_live(path):
     """Parsed *.TEXTURE.MBIN (game path), or None if the game has no such list."""
     folder = _dir("lists", "textures/*.texture.mbin", "NMSARC.Precache.pak")
     full = _game_path(folder, path)
@@ -187,6 +193,12 @@ def texture_list(path):
                        "prob": f32(b, L + ly.off("Probability")), "match_base": bool(b[L + ly.off("SelectToMatchBase")]),
                        "options": opts})
     return layers
+
+
+@functools.lru_cache(maxsize=None)
+def texture_list(path):
+    """Parsed *.TEXTURE.MBIN (game path), or None if the game has no such list."""
+    return gamepack.read_or_pack("lists", lambda: _texture_list_live(path), gamepack.key(path))
 
 
 def pick(merged, seed, table):
@@ -278,44 +290,76 @@ def _scene(path):
     return b
 
 
-def _walk(b, o, keep, out, depth=0):
+def _node_of(b, o):
+    """The scene node at offset o, as [name, material, scenegraph, children]."""
     node, attr, _, _ = _scene_layouts()
     name = vstr(b, o + node.off("Name"))
-    if not keep(name):
-        return
     base, n = array(b, o + node.off("Attributes"))
     attrs = {cstr(b, base + k * attr.size + attr.off("Name"), 0x10):
              vstr(b, base + k * attr.size + attr.off("Value")).replace("\\", "/") for k in range(n)}
-    if attrs.get("MATERIAL"):
-        out["materials"].add(attrs["MATERIAL"])
-    if attrs.get("SCENEGRAPH"):
-        out["refs"].add(attrs["SCENEGRAPH"])
     base, n = array(b, o + node.off("Children"))
-    for k in range(n):
-        _walk(b, base + k * node.size, keep, out, depth + 1)
+    return [name, attrs.get("MATERIAL", ""), attrs.get("SCENEGRAPH", ""),
+            [_node_of(b, base + k * node.size) for k in range(n)]]
+
+
+def _scene_nodes_live(path):
+    b = _scene(path)
+    return None if b is None else _node_of(b, 0x20)
 
 
 @functools.lru_cache(maxsize=None)
-def material_lists(path):
-    """{texture list path: number of samplers using it} for a material."""
+def scene_nodes(path):
+    """A scene's node tree (see _node_of), from the archives or the stored copy. None if there is no such scene."""
+    return gamepack.read_or_pack("scenes", lambda: _scene_nodes_live(path), gamepack.key(path))
+
+
+def _walk_nodes(node, keep, out):
+    name, material, scenegraph, children = node
+    if not keep(name):
+        return
+    if material:
+        out["materials"].add(material)
+    if scenegraph:
+        out["refs"].add(scenegraph)
+    for child in children:
+        _walk_nodes(child, keep, out)
+
+
+def list_name(map_path):
+    """The texture list a sampler map belongs to: the map's name with its extensions swapped."""
+    return re.sub(r"(\.[^./]*){1,4}$", "", map_path) + ".TEXTURE.MBIN"
+
+
+def _material_entry_live(path):
     folder = _dir("materials", [d + "/*.material.mbin" for d in DRAWN], "NMSARC.MetadataEtc.pak")
     full = _game_path(folder, path)
     if not os.path.exists(full):
-        return {}
+        return {"maps": [], "lists": {}}
     _, _, mat, smp = _scene_layouts()
     b = read(full)
     gamemeta.check(mat, b, full)
     base, n = array(b, 0x20 + mat.off("Samplers"))
-    out = {}
+    maps, lists = [], {}
     for k in range(n):
         m = vstr(b, base + k * smp.size + smp.off("Map"))
+        maps.append(m)
         if not m:
             continue
-        stem = re.sub(r"(\.[^./]*){1,4}$", "", m)
-        lst = stem + ".TEXTURE.MBIN"
+        lst = list_name(m)
         if texture_list(lst):
-            out[lst] = out.get(lst, 0) + 1
-    return out
+            lists[lst] = lists.get(lst, 0) + 1
+    return {"maps": maps, "lists": lists}
+
+
+@functools.lru_cache(maxsize=None)
+def material_entry(path):
+    """{"maps": the sampler maps in order, "lists": {texture list: samplers using it}} for a material."""
+    return gamepack.read_or_pack("materials", lambda: _material_entry_live(path), gamepack.key(path))
+
+
+def material_lists(path):
+    """{texture list path: number of samplers using it} for a material."""
+    return material_entry(path)["lists"]
 
 
 def ship_materials(seed, ship):
@@ -334,9 +378,9 @@ def ship_materials(seed, ship):
         if path.upper() in seen:
             continue
         seen.add(path.upper())
-        b = _scene(path)
-        if b:
-            _walk(b, 0x20, keep, out)
+        nodes = scene_nodes(path)
+        if nodes:
+            _walk_nodes(nodes, keep, out)
         todo.extend(r for r in out["refs"] if r.upper() not in seen)
     return sorted(out["materials"])
 
@@ -672,3 +716,15 @@ def look_mask(s0, s1, want):
 def look_matches(seed, want):
     keys = look_keys(seed)
     return all(v is None or keys[k] in v for k, v in want.items() if k in LOOK_KEYS and v)
+
+
+def body_shows(seed, ship):
+    """Whether a body-colour search can trust this seed for `ship`.
+
+    A tool draws the body colour only through a Unique layer, and its trim material carries that
+    layer. A tool trimmed with the alternative trim draws no body colour at all, so a body search
+    must not return it. Ships the body colour is not offered on are taken as they come.
+    """
+    if "Unique" not in paint_alts_for(ship):
+        return True
+    return any(t["alt"] == "Unique" and t["rgb"] for t in ship_look(seed, ship)["textures"])

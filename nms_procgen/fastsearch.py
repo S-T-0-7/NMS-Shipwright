@@ -197,6 +197,7 @@ class _Scanner:
     def confirm(self, seed):
         return (matches(seed, self.ship, self.want, self.avoid, self.gamedata)
                 and (not self.look or textures.look_matches(seed, self.look))
+                and (not self.look or not self.look.get("body") or textures.body_shows(seed, self.ship))
                 and (not self.paint or textures.hull_takes_paint(seed, self.ship))
                 and (not self.overlay or textures.overlay_of(seed) in self.overlay))
 
