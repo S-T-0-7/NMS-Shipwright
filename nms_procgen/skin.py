@@ -62,27 +62,73 @@ def _joint_worlds(scene_path: str, pose: dict) -> dict:
     return out
 
 
-def prepare(geo_path: str, pose: dict):
-    """Everything needed to bend one geometry into `pose`, or None if nothing on it moves."""
+def skin_record(geo: bytes, data: bytes):
+    """What bends a skinned geometry, read from its raw files: {"ids": the joint number of each skin
+    slot, "blend": {mesh hash: (blend indices, blend weights)}, or None when the vertices carry no
+    blend streams}. None if the geometry has no skin at all.
+
+    The blend weights are kept as the file has them (half floats), so whatever is stored from this
+    bends exactly as the raw file would.
+    """
+    from . import model3d
+    G, MD, VL, VE = model3d._layouts()
+    sb, sn = array(geo, 0x20 + G.off("SkinMatrixLayout"))
+    if not sn:
+        return None
+    ids = np.array([i32(geo, sb + p * 4) for p in range(sn)], np.int32)
+    lay = 0x20 + G.off("VertexLayout")
+    stride = i32(geo, lay + VL.off("Stride"))
+    eb, en = array(geo, lay + VL.off("VertexElements"))
+    sem = {geo[eb + k * VE.size + VE.off("SemanticID")]: geo[eb + k * VE.size + VE.off("Offset")]
+           for k in range(en)}
+    if BLEND_INDEX not in sem or BLEND_WEIGHT not in sem:
+        return {"ids": ids, "blend": None}
+    blend = {}
+    mbase, mn = array(data, 0x20)
+    for k in range(mn):
+        q = mbase + k * MD.size
+        h = struct.unpack_from("<Q", data, q + MD.off("Hash"))[0]
+        ms, _ = array(data, q + MD.off("MeshDataStream"))
+        nv = i32(data, q + MD.off("VertexDataSize")) // stride
+        if nv <= 0:
+            continue
+        ds = np.frombuffer(data, np.uint8, nv * stride, ms).reshape(nv, stride)
+        blend[h] = (ds[:, sem[BLEND_INDEX]:sem[BLEND_INDEX] + 4].copy(),
+                    ds[:, sem[BLEND_WEIGHT]:sem[BLEND_WEIGHT] + 8].copy().view(np.float16))
+    return {"ids": ids, "blend": blend}
+
+
+def _record(geo_path: str):
+    """The skin record of one geometry: from its raw files, or from the stored copy while the archives
+    are locked. None if nothing on it is skinned."""
     from . import model3d
     try:
         raw = model3d._extract([geo_path]).get(geo_path) or {}
         geo, data = raw.get("geo"), raw.get("data")
         if not geo or not data:
             return None
-        G, MD, VL, VE = model3d._layouts()
-        R = 0x20
-        sb, sn = array(geo, R + G.off("SkinMatrixLayout"))
-        if not sn:
-            return None  # not a skinned part: its nodes carry it instead
+        return skin_record(geo, data)
+    except gamepath.GamePathError:
+        rec = model3d._stored_record(geo_path)
+        return None if rec is None else rec["skin"]
+
+
+def prepare(geo_path: str, pose: dict):
+    """Everything needed to bend one geometry into `pose`, or None if nothing on it moves."""
+    from . import model3d
+    try:
+        rec = _record(geo_path)
+        if rec is None or rec["blend"] is None:
+            return None  # not a skinned part (its nodes carry it instead), or nothing to bend by
         joints = _joint_worlds(geo_path.replace(".GEOMETRY.MBIN", ".SCENE.MBIN"), pose)
         if not joints:
             return None
         # One skin matrix per slot of SkinMatrixLayout, each resolved through its JOINTINDEX.
-        slots = np.zeros((sn, 4, 4))
+        ids = rec["ids"]
+        slots = np.zeros((len(ids), 4, 4))
         moved = False
-        for p in range(sn):
-            found = joints.get(i32(geo, sb + p * 4))
+        for p in range(len(ids)):
+            found = joints.get(int(ids[p]))
             m = np.eye(4)
             if found is not None:
                 wb, wp = found
@@ -94,27 +140,11 @@ def prepare(geo_path: str, pose: dict):
             slots[p] = m
         if not moved:
             return None
-        lay = R + G.off("VertexLayout")
-        stride = i32(geo, lay + VL.off("Stride"))
-        eb, en = array(geo, lay + VL.off("VertexElements"))
-        sem = {geo[eb + k * VE.size + VE.off("SemanticID")]: geo[eb + k * VE.size + VE.off("Offset")]
-               for k in range(en)}
-        if BLEND_INDEX not in sem or BLEND_WEIGHT not in sem:
-            return None
         blend = {}
-        mbase, mn = array(data, 0x20)
-        for k in range(mn):
-            q = mbase + k * MD.size
-            h = struct.unpack_from("<Q", data, q + MD.off("Hash"))[0]
-            ms, _ = array(data, q + MD.off("MeshDataStream"))
-            nv = i32(data, q + MD.off("VertexDataSize")) // stride
-            if nv <= 0:
-                continue
-            ds = np.frombuffer(data, np.uint8, nv * stride, ms).reshape(nv, stride)
-            w = ds[:, sem[BLEND_WEIGHT]:sem[BLEND_WEIGHT] + 8].copy().view(np.float16).astype(np.float64)
+        for h, (bidx, w16) in rec["blend"].items():
+            w = w16.astype(np.float64)
             s = w.sum(1, keepdims=True)
-            blend[h] = (ds[:, sem[BLEND_INDEX]:sem[BLEND_INDEX] + 4].astype(np.int64),
-                        np.divide(w, s, out=np.zeros_like(w), where=s > 0), s[:, 0] > 0)
+            blend[h] = (bidx.astype(np.int64), np.divide(w, s, out=np.zeros_like(w), where=s > 0), s[:, 0] > 0)
         return {"slots": slots, "blend": blend}
     except gamepath.GamePathError:
         raise  # a locked install is not a part with nothing to bend: it must not be drawn rigid

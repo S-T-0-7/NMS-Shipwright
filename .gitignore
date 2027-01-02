@@ -9,6 +9,9 @@ dist-debug/
 data/gamecache/
 data/gamedata/
 data/renders/
+# The app also reads these two copies from next to its code; keep them out of git there too.
+nms_procgen/filepack.zip
+nms_procgen/gamepack.json
 
 # Saves and anything taken out of one
 *.hg

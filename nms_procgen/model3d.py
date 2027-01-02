@@ -6,7 +6,9 @@
 from __future__ import annotations
 
 import functools
+import io
 import json
+import lzma
 import math
 import os
 import re
@@ -228,21 +230,10 @@ def _extract_live(geometries):
 
 
 def _extract(geometries):
-    """{geometry: {"geo": bytes, "data": bytes}} for `geometries`: from the pak, or from the stored
-    copy while the archives are locked. A geometry the game does not have is left out."""
-    try:
-        raw = _extract_live(geometries)
-    except gamepath.GamePathError as locked:
-        raw = {}
-        for g in geometries:
-            files = {}
-            for part in ("geo", "data"):
-                blob = filepack.stored(part, g, locked)
-                if blob is not None:
-                    files[part] = blob
-            if files:
-                raw[g] = files
-        return raw
+    """{geometry: {"geo": bytes, "data": bytes}} for `geometries`, from the pak. A geometry the game
+    does not have is left out. Raises GamePathError while the archives are locked: the stored copy
+    keeps converted meshes instead, see _stored_record."""
+    raw = _extract_live(geometries)
     for g in geometries:
         for part in ("geo", "data"):
             filepack.remember(part, g, raw.get(g, {}).get(part))
@@ -274,22 +265,33 @@ def _octa_normals(u) -> np.ndarray:
     return np.divide(n, length, out=np.zeros_like(n), where=length > 1e-9).astype(np.float16)
 
 
+def _mesh_normal_codes(data, start, vsize, stride, offset, verts) -> np.ndarray:
+    """One mesh's packed normals as the file's uint32 codes, or nothing if this geometry does not
+    carry them where it should. The codes are kept as they are: _octa_normals turns them into
+    vectors, and the stored copy keeps the four bytes rather than three halves.
+    """
+    if offset is None or not stride or not verts or vsize // stride != verts \
+            or offset + 4 > stride:
+        return np.zeros(0, np.uint32)
+    row = np.frombuffer(data, np.uint8, verts * stride, start).reshape(verts, stride)
+    return np.ascontiguousarray(row[:, offset:offset + 4]).view(np.uint32).ravel()
+
+
 def _mesh_normals(data, start, vsize, stride, offset, verts) -> np.ndarray:
     """One mesh's normals, or nothing if this geometry does not carry them where it should.
 
     Nothing is not a failure: the viewer works them out from the triangles instead, which is all
     it ever had, so a geometry we cannot read this way draws as it did before.
     """
-    if offset is None or not stride or not verts or vsize // stride != verts \
-            or offset + 4 > stride:
+    codes = _mesh_normal_codes(data, start, vsize, stride, offset, verts)
+    if not len(codes):
         return np.zeros((0, 3), np.float16)
-    row = np.frombuffer(data, np.uint8, verts * stride, start).reshape(verts, stride)
-    return _octa_normals(np.ascontiguousarray(row[:, offset:offset + 4]).view(np.uint32).ravel()
-                         .astype(np.int64))
+    return _octa_normals(codes.astype(np.int64))
 
 
-def _convert(geo: bytes, data: bytes) -> dict:
-    """{hash: (positions, normals, texture coordinates, indices)} for every mesh of one geometry.
+def _convert_codes(geo: bytes, data: bytes) -> dict:
+    """{hash: (positions, normal codes, texture coordinates, indices)} for every mesh of one geometry.
+    The normals are left as the file's uint32 codes; _convert turns them into vectors.
 
     The position stream is sixteen bytes a vertex: four halves of position and, at offset eight,
     four more that are the texture coordinates. Only the first three were ever read.
@@ -344,9 +346,15 @@ def _convert(geo: bytes, data: bytes) -> dict:
               and uv_off // 2 + 2 <= rows.shape[1] else np.zeros((len(rows), 2), np.float16))
         idx = indices(ms + vsize, isize, len(verts))
         out[h] = (np.ascontiguousarray(verts),
-                  _mesh_normals(data, ms, vsize, dstride, nrm_off, len(verts)),
+                  _mesh_normal_codes(data, ms, vsize, dstride, nrm_off, len(verts)),
                   np.ascontiguousarray(uv), idx)
     return out
+
+
+def _convert(geo: bytes, data: bytes) -> dict:
+    """{hash: (positions, normals, texture coordinates, indices)} for every mesh of one geometry."""
+    return {h: (p, _octa_normals(c.astype(np.int64)) if len(c) else np.zeros((0, 3), np.float16), uv, ix)
+            for h, (p, c, uv, ix) in _convert_codes(geo, data).items()}
 
 
 # Decoded meshes, held between requests. Reading them back off disk is most of the cost of
@@ -396,7 +404,16 @@ def _geometry(geometries) -> dict:
         missing.append(g)
     if missing:
         with _LOCK:
-            for g, files in _extract(missing).items():
+            try:
+                raw = _extract(missing)
+            except gamepath.GamePathError:
+                # The archives are locked: the stored copy holds the converted meshes for these.
+                for g in missing:
+                    rec = _stored_record(g)
+                    if rec is not None:
+                        result[g] = rec["meshes"]
+                return result
+            for g, files in raw.items():
                 # A too-small file means the archive was read while the game was updating it.
                 if len(files.get("geo", b"")) < 0x400 or len(files.get("data", b"")) < 0x40:
                     continue
@@ -411,6 +428,33 @@ def _geometry(geometries) -> dict:
                 _MESHES.pop(path, None)
                 result[g] = meshes
     return result
+
+
+@functools.lru_cache(maxsize=512)
+def _stored_record(geometry: str):
+    """What the stored copy holds for one geometry: its LOD0 meshes as _geometry returns them, whether
+    it has a skin, and what bends it. None if the game has no meshes for it. A geometry the copy never
+    took raises GamePathError: that is a copy to rebuild, not a part to draw rigid."""
+    blob = filepack.stored("mesh", geometry, gamepath.GamePathError("the archives cannot be read"))
+    return None if blob is None else _decode_mesh_blob(blob)
+
+
+def _decode_mesh_blob(blob: bytes) -> dict:
+    with np.load(io.BytesIO(lzma.decompress(blob))) as z:
+        hashes = [int(h) for h in z["hashes"]]
+        meshes = {}
+        for i, h in enumerate(hashes):
+            codes = z[f"u{i}"]
+            normals = _octa_normals(codes.astype(np.int64)) if len(codes) else np.zeros((0, 3), np.float16)
+            meshes[h] = (z[f"p{i}"], normals, z[f"t{i}"], z[f"i{i}"].astype(np.uint32))
+        skin = None
+        if "ids" in z.files:
+            blend = None
+            if bool(z["blend"]):
+                blend = {int(h): (z[f"b{j}"], z[f"w{j}"]) for j, h in enumerate(z["bhashes"])}
+            skin = {"ids": z["ids"], "blend": blend}
+        skinned = bool(z["skinned"])
+    return {"meshes": meshes, "skinned": skinned, "skin": skin}
 
 
 # ------------------------------------------------------------------- scenes --
@@ -480,7 +524,8 @@ def _skinned(geometry: str) -> bool:
     except gamemeta.LayoutMismatch:
         raise           # a file from another layout must not be guessed at as unskinned
     except gamepath.GamePathError:
-        raise           # nor may a locked install be taken for one with no skin
+        rec = _stored_record(geometry)  # locked: the stored copy says whether this one has a skin
+        return bool(rec and rec["skinned"])
     except Exception:
         return False
 

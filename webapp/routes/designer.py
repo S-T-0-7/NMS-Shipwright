@@ -42,7 +42,8 @@ def api_parts():
 
 @bp.route("/api/texture")
 def api_texture():
-    """One of the game's texture files, still block-compressed, for the viewer to upload as is.
+    """One of the game's texture files: the DDS as the game has it, which the viewer uploads as it is,
+    or, from a stored copy on a locked install, an AVIF of the same colour map for the browser to decode.
 
     The browser holds on to these: a ship wants a couple of dozen of them and they run to most
     of a megabyte each. They are only ever re-read when the game itself is updated, which the
@@ -58,8 +59,17 @@ def api_texture():
     tag = '"%x-%d"' % (zlib.crc32(path.encode()), len(data))   # stable across restarts
     if request.headers.get("If-None-Match") == tag:
         return Response(status=304, headers={"ETag": tag, "Cache-Control": "no-cache"})
-    return Response(data, mimetype="image/vnd-ms.dds",
+    return Response(data, mimetype=_texture_type(data),
                     headers={"ETag": tag, "Cache-Control": "no-cache"})
+
+
+def _texture_type(data: bytes) -> str:
+    """The content type of one texture: a DDS from the archives, or an AVIF from the stored copy."""
+    if data[:4] == b"DDS ":
+        return "image/vnd-ms.dds"
+    if data[4:8] == b"ftyp" and data[8:12] in (b"avif", b"avis"):
+        return "image/avif"
+    return "application/octet-stream"
 
 
 # ---- the ship cache ---------------------------------------------------------------------------
@@ -370,7 +380,7 @@ DESIGN_DIRS = [str(ROOT / "nms_procgen" / "designs"),
 
 
 def read_designs():
-    """Saved part lists, e.g. the Example Design: [{id, name, ship, notes, want, avoid, seeds, mine}]."""
+    """Saved part lists: [{id, name, ship, notes, want, avoid, seeds, mine}]."""
     out = {}
     for i, folder in enumerate(DESIGN_DIRS):
         for path in sorted(glob.glob(os.path.join(folder, "*.json"))):

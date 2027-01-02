@@ -113,23 +113,35 @@ function thumbInto(img, ship, seed) {
       THUMBS.set(key, url);
       img.src = url;
       img.classList.add('ready');
-    } catch (e) { /* a seed that will not draw keeps its placeholder */ }
+    } catch (e) {
+      // A picture that cannot be drawn says so in its place, with the reason on hover.
+      if (img.isConnected) {
+        const box = document.createElement('div');
+        box.className = 'thumb'; box.textContent = 'No picture'; box.title = e.message;
+        img.replaceWith(box);
+      }
+    }
   });
 }
+
+/* What a box on the page says when the game's files cannot be read: one plain line, with the full
+   reason on hover. The banner keeps the whole explanation. */
+const GAME_FILES_NOTE = "Needs the game's files, which this PC cannot read.";
+const failNote = e => `<span class="muted" title="${esc(e.message)}">${esc(e.gameData ? GAME_FILES_NOTE : e.message)}</span>`;
 
 function show3d(id, url, fallback, onload) {
   const el = $('#' + id); if (!el) return;
   VIEWERS[id]?.destroy(); el.classList.add('v3d', 'drawing');
   const v = VIEWERS[id] = window.ShipViewer && ShipViewer.mount(el);
   const done = () => el.classList.remove('drawing');
-  const fail = msg => { done(); v?.destroy(); el.classList.remove('v3d'); el.innerHTML = fallback || `<span class="muted">${esc(msg)}</span>`; };
-  if (!v) return fail('3D view needs WebGL2');
+  const fail = e => { done(); v?.destroy(); el.classList.remove('v3d'); el.innerHTML = fallback || failNote(e); };
+  if (!v) return fail(new Error('3D view needs WebGL2'));
   v.elId = id;  // lets the viewer find its own Fly/Land button in the HUD
   hud(el, id);
   // A ship is a few megabytes and its textures a few more, so this is the wait people feel.
   busy(true);
   // onload gets the model's header, so a caller can tell an empty model from a drawn one.
-  v.load(url).then(head => { done(); onload?.(head); }, e => fail(e.message)).finally(() => busy(false));
+  v.load(url).then(head => { done(); onload?.(head); }, fail).finally(() => busy(false));
 }
 
 /* The viewer's controls, laid over the canvas in its corners rather than stacked underneath:

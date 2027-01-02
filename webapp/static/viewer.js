@@ -95,6 +95,8 @@
     return kind ? {kind, width, height, mips, offset} : null;
   }
 
+  const isDDS = buf => buf.byteLength >= 4 && new DataView(buf).getUint32(0, true) === 0x20534444;
+
   function mount(el) {
     const canvas = document.createElement('canvas');
     canvas.style.cssText = 'width:100%;height:100%;display:block;touch-action:none;cursor:grab';
@@ -140,12 +142,33 @@
       return tex;
     }
 
+    /* A colour map from a stored copy arrives as an image the browser can decode (AVIF). It is decoded
+       here and uploaded as plain RGBA, and the GPU makes its own mip levels from it. */
+    function uploadImage(buf) {
+      return createImageBitmap(new Blob([buf]))
+        .then(bitmap => {
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          bitmap.close();
+          return tex;
+        })
+        .catch(() => null);
+    }
+
     const inflight = new Set();
     function mapFor(path) {
       if (!path) return null;
       if (maps.has(path)) return maps.get(path);
       maps.set(path, null);                       // flat colour until it arrives
-      const job = fileFor(path).then(buf => { if (buf && v.alive) { maps.set(path, upload(buf)); need(); } })
+      const job = fileFor(path).then(buf => {
+          if (!buf || !v.alive) return null;
+          return isDDS(buf) ? upload(buf) : uploadImage(buf);
+        })
+        .then(tex => { if (v.alive && tex !== undefined) { maps.set(path, tex); need(); } })
         .catch(() => {}).then(() => inflight.delete(job));
       inflight.add(job);
       return null;
@@ -240,7 +263,12 @@
     v.load = async url => {
       v.srcUrl = url.replace(/&pose=flight\b/, '');  // remember the base so Fly/Land can reload it
       const r = await fetch(v.posed ? v.srcUrl + '&pose=flight' : v.srcUrl);
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        const e = new Error(j.error || r.statusText);
+        e.gameData = !!j.game_data;  // the page says the game's files are the reason, in one short line
+        throw e;
+      }
       const buf = await r.arrayBuffer(), hl = new DataView(buf).getUint32(0, true);
       const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), base = 4 + hl;
       for (const g of v.groups) { gl.deleteVertexArray(g.vao); g.bufs.forEach(b => gl.deleteBuffer(b)); }

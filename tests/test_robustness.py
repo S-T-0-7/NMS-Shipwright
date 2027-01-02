@@ -513,9 +513,13 @@ class Designs(unittest.TestCase):
                 self.designs.clean_design(bad)
 
     def test_a_known_seed_is_only_used_if_it_still_builds_the_design(self):
-        d = next(x for x in self.designs.read_designs() if x["id"] == "example_design")
-        self.assertEqual(self.designs.matching_seed(d["ship"], d["want"], d["seeds"]), d["seeds"][0])
-        self.assertIsNone(self.designs.matching_seed(d["ship"], d["want"], ["0x1", "0x2"]))
+        # Built from the seed itself, so the test does not depend on any design file being shipped.
+        from nms_procgen.generator import part_ids
+        seed = "0x1234567890ABCDEF"
+        want = part_ids(int(seed, 16), "sentinel")
+        self.assertTrue(want, "the seed has no parts to build a design from")
+        self.assertEqual(self.designs.matching_seed("sentinel", want, [seed]), seed)
+        self.assertIsNone(self.designs.matching_seed("sentinel", want, ["0x1", "0x2"]))
 
 
 class StoredShips(unittest.TestCase):

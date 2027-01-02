@@ -84,15 +84,20 @@ def _index() -> dict:
 
 @functools.lru_cache(maxsize=2048)
 def blob(dds: str) -> bytes | None:
-    """One texture: from the cache, out of its archive, or from the stored copy while the archives
-    are locked. None if the game has no such map."""
+    """One texture: a DDS from the cache or its archive, or, while the archives are locked, the stored
+    copy's AVIF of the same colour map (see filepack). None if the game has no such map."""
     if not dds:
         return None
     path = _cache_file(dds)
     # A build reads every texture from the install, so the extracted copy may not answer for one.
     if not filepack.capturing() and os.path.exists(path):
         return read(path)
-    return filepack.read("dds", dds, lambda: _blob_live(dds, path))
+    try:
+        data = _blob_live(dds, path)
+    except gamepath.GamePathError as locked:
+        return filepack.stored("tex", dds, locked)
+    filepack.remember("dds", dds, data)
+    return data
 
 
 def _blob_live(dds: str, path: str):

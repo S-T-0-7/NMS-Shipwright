@@ -249,14 +249,20 @@ function initSeedBox() {
 }
 
 async function initDesigner() {
-  // Four lists that know nothing about each other; asking for them one after the other only
-  // added up their round trips.
-  const [models, types, lookOpts] = await Promise.all([
-    api('/api/models'), api('/api/design/types'), api('/api/look/options'), loadDesigns()]);
-  S.models = models;
-  S.lookOpts = lookOpts;
-  $('#dShip').innerHTML = types.map(t => `<option value="${t.ship}">${esc(t.label)}</option>`).join('');
-  $('#dShip').value = 'sentinel';
+  /* Each list settles on its own, so one that cannot be read (the game's files locked, say) leaves
+     the rest working, the ship types included. */
+  const apart = p => p.then(v => ({v}), e => ({e}));
+  const note = r => { if (r.e && !r.e.gameData) toast(r.e.message, true); };
+  const [models, types, look, designs] = await Promise.all([
+    apart(api('/api/models')), apart(api('/api/design/types')), apart(api('/api/look/options')), apart(loadDesigns())]);
+  [models, look, designs].forEach(note);
+  S.models = models.v || [];
+  S.lookOpts = look.v || {modes: [], no_seed_look: [], paint: [], undercoat: [], error: look.e};
+  if (types.e) $('#dTree').innerHTML = `<p>${failNote(types.e)}</p>`;
+  else {
+    $('#dShip').innerHTML = types.v.map(t => `<option value="${t.ship}">${esc(t.label)}</option>`).join('');
+    $('#dShip').value = 'sentinel';
+  }
   /* Only interceptors can colour themselves, so only they get the option. */
   const paintRow = () => { $('#dPaintRow').hidden = $('#dShip').value !== 'sentinel'; };
   paintRow();
@@ -300,11 +306,20 @@ async function initDesigner() {
     S.designs = r.designs; await loadDesigns(); toast('Deleted.');
   });
   initSeedBox();
-  await loadTree();
+  if (!types.e) await loadTree();
 }
 async function loadTree() {
   setTimeout(fillTargets, 0);
-  const tree = await api('/api/design/tree?ship=' + $('#dShip').value);
+  let tree;
+  try {
+    tree = await api('/api/design/tree?ship=' + $('#dShip').value);
+  } catch (e) {
+    // The part list is read from the game's own files: say why it is empty, where it would be.
+    $('#dTree').innerHTML = `<p>${failNote(e)}</p>`;
+    S.look = {primary: [], secondary: [], undercoat: [], mode: []}; S.lookOpen = null; renderLookPicker();
+    if (e.gameData) return;   // the message is already in the box; no banner on top of it
+    throw e;
+  }
   $('#dTree').innerHTML = ''; renderGroups(tree, $('#dTree')); preview(); updateOdds();
   S.look = {primary: [], secondary: [], undercoat: [], mode: []}; S.lookOpen = null; renderLookPicker();
 }
@@ -312,6 +327,7 @@ const LOOK_ROWS = [['primary', 'Main colour', 'paint'], ['secondary', 'Second co
 const cap = m => m ? m[0] + m.slice(1).toLowerCase() : '';
 function renderLookPicker() {
   const box = $('#dLook'), o = S.lookOpts;
+  if (o.error) { box.innerHTML = `<b>Colours</b><p style="margin:6px 0 0">${failNote(o.error)}</p>`; return; }
   if (o.no_seed_look.includes($('#dShip').value)) {
     box.innerHTML = '<b>Colours</b><p class="muted" style="margin:6px 0 0">Set by their parts and your paint, not the seed. Use Recolour on My Ships.</p>';
     return;
@@ -345,7 +361,7 @@ function renderLookPicker() {
 }
 const lookSet = () => S.look && ['primary', 'secondary', 'undercoat', 'mode'].some(k => S.look[k].length);
 function lookBadge(look) {
-  if (!look || !S.lookOpts) return '';
+  if (!look || !S.lookOpts || S.lookOpts.error) return '';
   const o = S.lookOpts, sw = (pal, i) => `<span class="sw" title="colour ${i}" style="background:${o[pal][i]}"></span>`;
   return `<div class="row" style="gap:4px;margin-top:4px">${sw('paint', look.primary)}${sw('paint', look.secondary)}${sw('undercoat', look.undercoat)}
     <span class="muted" style="font-size:12px">${cap(look.mode)}</span></div>`;

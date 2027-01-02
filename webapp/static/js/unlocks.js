@@ -145,7 +145,7 @@ const MB_ROWS = {body: 'Body', primary: 'Primary', secondary: 'Second'};
 async function mbLook() {
   const box = $('#mbLook'), rows = mbType().colours || [];
   if (!rows.length) { box.hidden = true; MB.look = {}; return; }
-  S.lookOpts = S.lookOpts || await api('/api/look/options');
+  if (!S.lookOpts || S.lookOpts.error) S.lookOpts = await api('/api/look/options');  // a failed load is asked again, not reused
   box.hidden = false;
   const o = S.lookOpts;
   const chips = k => (MB.look[k] || []).length

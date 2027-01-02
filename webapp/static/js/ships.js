@@ -51,6 +51,18 @@ function selectStored(slot) {
   if (s.ship) show3d('sView', modelUrl(s.ship, 'seed=' + encodeURIComponent(s.seed)));
 }
 
+/* A part of a ship's page that reads the game's files. When they cannot be read, that part says why in
+   its own box instead of sitting on "Loading..."; the banner stays off it, since the box says it. Any
+   other failure goes to the usual toast. */
+function inSection(id, fn) {
+  return guard(async () => {
+    try { return await fn(); } catch (e) {
+      const box = $(id); if (box) box.innerHTML = failNote(e);
+      if (!e.gameData) throw e;
+    }
+  });
+}
+
 function selectShip(slot) {
   S.slot = slot;
   $$('.ship').forEach(el => el.classList.toggle('sel', +el.dataset.slot === slot));
@@ -126,7 +138,7 @@ function selectShip(slot) {
   });
   if (s.ship) show3d('sView', modelUrl(s.ship, 'seed=' + encodeURIComponent(s.seed)));
   if ($('#sEdit')) $('#sEdit').onclick = () => guard(() => openDesignerFor(s));
-  if ($('#sLook')) guard(async () => {
+  if ($('#sLook')) inSection('#sLook', async () => {
     const l = await api(`/api/look?ship=${encodeURIComponent(s.ship)}&seed=${encodeURIComponent(s.seed)}`);
     if (S.slot !== slot || !$('#sLook')) return;
     $('#sLook').innerHTML = !l.seed_driven ? '<span class="muted">From their parts and Recolour above, not the seed.</span>'
@@ -136,8 +148,8 @@ function selectShip(slot) {
            ${esc(t.list.toLowerCase().replace(/_/g, ' '))} ${esc(t.layer.toLowerCase())}: <b>${esc(t.option)}</b></div>`).join('')}</div>`;
   });
   setupPaint(slot, s.ship, s.seed);
-  guard(() => loadStats(slot));
-  if (s.is_procedural) guard(async () => {
+  inSection('#sStats', () => loadStats(slot));
+  if (s.is_procedural) inSection('#sParts', async () => {
     const r = await api(`/api/parts?ship=${encodeURIComponent(s.ship || s.filename)}&seed=${encodeURIComponent(s.seed)}`);
     $('#sParts').innerHTML = r.parts.map(p => `<div>${'&nbsp;&nbsp;&nbsp;'.repeat(p.depth)}${esc(p.name || p.id)} <span>${p.name ? esc(p.id) + ' &middot; ' : ''}1 of ${p.choices}</span></div>`).join('');
   });
@@ -419,7 +431,7 @@ function newShipPanel() {
   const special = () => S.models.find(x => x.ship === $('#nModel').value)?.special;
   const prev = () => {
     const m = $('#nModel').value, seed = special() ? '0x6' : $('#nSeed').value.trim();
-    if (seed) show3d('nPrev', modelUrl(m, 'seed=' + encodeURIComponent(seed)), '<span class="muted">No preview for this ship type</span>');
+    if (seed) show3d('nPrev', modelUrl(m, 'seed=' + encodeURIComponent(seed)));
     else $('#nPrev').innerHTML = '<span class="muted">Enter a seed to preview</span>';
   };
   const sync = () => {
