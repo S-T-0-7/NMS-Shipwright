@@ -66,6 +66,18 @@ class FileBridge:
             return None
         return path[0] if isinstance(path, (list, tuple)) else path
 
+    def pick_file(self, start=""):
+        """Ask for one file (used to import a game copy made on another PC)."""
+        import webview
+        folder = os.path.dirname(start or "")
+        paths = self._window().create_file_dialog(webview.FileDialog.OPEN,
+                                                   directory=folder if os.path.isdir(folder) else "",
+                                                   allow_multiple=False,
+                                                   file_types=("Game copy (*.zip)", "All files (*.*)"))
+        if not paths:
+            return None
+        return paths[0] if isinstance(paths, (list, tuple)) else paths
+
     def save_text(self, suggested_name, text):
         import webview
         path = self._window().create_file_dialog(webview.FileDialog.SAVE, save_filename=suggested_name,

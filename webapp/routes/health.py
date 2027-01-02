@@ -1,10 +1,14 @@
 """Health checks and pointing the tool at the installed game."""
 from __future__ import annotations
 
+import lzma
+import os
+import zipfile
+
 from flask import Blueprint, Response, jsonify, request
 
-from nms_procgen import model3d, textures
-from nms_save import extras, gamepath, gameversion, items, locator, quests
+from nms_procgen import filepack, model3d, textures
+from nms_save import extras, gamefiles, gamepath, gameversion, items, locator, quests
 
 from webapp.common import body, open_save
 
@@ -92,7 +96,7 @@ def health(deep=False):
     except Exception:  # no game found yet: the page still needs to load, to offer the folder picker
         build = {"build": {"exe": [0, 0], "paks": 0}, "changed": False, "first_run": True}
     return {"ok": all(c["ok"] for c in checks), "checks": checks, "build": build["build"],
-            "nms_dir": gamepath.find(),
+            "nms_dir": gamepath.find(), "game_copy": filepack.installed_at(),
             "updated": build["changed"], "first_run": build["first_run"], "deep": deep}
 
 try:  # at start-up, drop anything cached from an older game build
@@ -116,6 +120,32 @@ def api_gamedir():
     models_forget()
     systemgen.forget()
     return jsonify({"ok": True, "nms_dir": folder, "health": health(False)})
+
+
+def _forget_game_copy():
+    """Drop what was read before the copy changed, so the next read sees the one just imported."""
+    from nms_procgen import mbin, shiptex, systemgen
+    from webapp.routes.designer import models_forget
+    for mod in (mbin, textures, model3d, shiptex):
+        for fn in vars(mod).values():
+            if hasattr(fn, "cache_clear"):
+                fn.cache_clear()
+    models_forget()
+    systemgen.forget()
+
+
+@bp.route("/api/gamecopy", methods=["POST"])
+def api_gamecopy():
+    """Import a game copy made on a PC where the game's files can be read, for a PC where they cannot."""
+    path = str(body().get("path") or "").strip()
+    if not path:
+        raise ValueError("Choose the game copy file first.")
+    try:
+        filepack.install(path, dest=os.path.join(gamefiles.CACHE, "filepack.zip"))
+    except (OSError, KeyError, zipfile.BadZipFile, lzma.LZMAError) as e:
+        raise ValueError(f"{path} is not a game copy this tool can read: {e}") from e
+    _forget_game_copy()
+    return jsonify({"ok": True, "game_copy": filepack.installed_at(), "health": health(False)})
 
 
 @bp.route("/api/health/refresh", methods=["POST"])

@@ -7,6 +7,12 @@ $('#hPick').onclick = () => guard(async () => {
 $('#hDirSave').onclick = () => guard(() => useGameFolder($('#hDir').value.trim()));
 $('#hCheck').onclick = () => guard(async () => { toast('Checking everything, this takes a few seconds...'); await loadHealth(true); toast('Check finished.'); });
 $('#hRefresh').onclick = () => guard(refreshGameData);
+$('#hCopyPick').onclick = () => guard(async () => {
+  if (!(window.pywebview && pywebview.api && pywebview.api.pick_file)) throw new Error('Type the file into the box, then press "Import".');
+  const file = await pywebview.api.pick_file($('#hCopy').value || '');
+  if (file) $('#hCopy').value = file;
+});
+$('#hCopyImport').onclick = () => guard(importGameCopy);
 
 function setupExport() {
   if (!S.path) return;

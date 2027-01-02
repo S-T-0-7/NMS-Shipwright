@@ -150,7 +150,7 @@ function selectShip(slot) {
   setupPaint(slot, s.ship, s.seed);
   inSection('#sStats', () => loadStats(slot));
   if (s.is_procedural) inSection('#sParts', async () => {
-    const r = await api(`/api/parts?ship=${encodeURIComponent(s.ship || s.filename)}&seed=${encodeURIComponent(s.seed)}`);
+    const r = await api(`/api/parts?ship=${encodeURIComponent(textOnly(String(s.ship || s.filename)))}&seed=${encodeURIComponent(s.seed)}`);
     $('#sParts').innerHTML = r.parts.map(p => `<div>${'&nbsp;&nbsp;&nbsp;'.repeat(p.depth)}${esc(p.name || p.id)} <span>${p.name ? esc(p.id) + ' &middot; ' : ''}1 of ${p.choices}</span></div>`).join('');
   });
 }

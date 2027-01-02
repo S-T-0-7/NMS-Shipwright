@@ -4,6 +4,18 @@ const S = {path: null, ships: [], empty: [], models: [], slot: null, palettes: {
            target: 'primary', paint: null, job: null, edit: null, optLabel: {}};
 const randomSeed = () => '0x' + [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+/* A save keeps a byte that is not valid UTF-8 as a lone surrogate (nms_save/codec.py does that so the
+   save writes back unchanged). encodeURIComponent throws "URI malformed" on one, so each lone surrogate
+   is swapped for the replacement character before an address is built from the text. */
+const textOnly = s => {
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i), d = s.charCodeAt(i + 1);
+    if (c >= 0xD800 && c <= 0xDBFF && d >= 0xDC00 && d <= 0xDFFF) { out += s[i] + s[i + 1]; i++; }
+    else out += c >= 0xD800 && c <= 0xDFFF ? '\uFFFD' : s[i];
+  }
+  return out;
+};
 const hex = c => '#' + (c || [0, 0, 0]).map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
 const modelUrl = (ship, q) => `/api/model?ship=${encodeURIComponent(ship)}&${q}`;
 const VIEWERS = {};
@@ -257,6 +269,7 @@ async function loadHealth(deep) {
   if ($('#hList')) {
     $('#hBuild').textContent = h.nms_dir ? `game build ${h.build.exe[0]} bytes · ${h.build.paks} archives` : '';
     if ($('#hDir') !== document.activeElement) $('#hDir').value = h.nms_dir || '';
+    if ($('#hCopyState')) $('#hCopyState').textContent = h.game_copy ? `A game copy is installed (${shortPath(h.game_copy)}).` : 'No game copy is installed.';
     $('#hList').innerHTML = h.checks.map(c => `<div class="hrow ${c.ok ? '' : 'bad'}"><b>${c.ok ? '✓' : '✕'} ${esc(c.name)}</b>
       <span class="d">${esc(String(c.detail))}</span><span style="flex:1"></span><span class="muted">${esc(c.needed_for)}</span></div>`).join('');
   }
@@ -265,7 +278,8 @@ async function loadHealth(deep) {
                + '(the one containing Binaries\\NMS.exe).', true);
   } else if (!h.ok) {
     const broken = h.checks.filter(c => !c.ok).map(c => c.name).join(', ');
-    showBanner(`Some game data could not be read (${broken}). Features that need it will not work.`, true, 'Re-read game files');
+    const hint = h.game_copy ? '' : ' If Windows blocks the game files, import a game copy under Save > Game data.';
+    showBanner(`Some game data could not be read (${broken}). Features that need it will not work.${hint}`, true, 'Re-read game files');
   } else if (h.updated) {
     showBanner('No Man\'s Sky was updated. The tool re-read the new game files.', false);
   } else {
@@ -278,6 +292,17 @@ async function refreshGameData() {
   const h = await api('/api/health/refresh', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
   toast(h.ok ? 'Game files re-read. Everything checks out.' : 'Game files re-read, but some checks still fail.', !h.ok);
   await loadHealth(false);
+}
+async function importGameCopy() {
+  const path = $('#hCopy').value.trim();
+  if (!path) throw new Error('Choose the game copy file first.');
+  toast('Importing the game copy, this takes a moment...');
+  const r = await post('/api/gamecopy', {path});
+  toast(r.health.ok ? 'Game copy imported. Everything checks out.' : 'Game copy imported, but some checks still fail.', !r.health.ok);
+  await loadHealth(false);
+  /* The Designer and the ship list read the game files when they load, so they load again. Unsaved
+     edits on the save page are left alone. */
+  await Promise.all([loadShips().catch(() => {}), initDesigner().catch(() => {})]);
 }
 const shortPath = p => p.split(/[\\/]/).slice(-2).join('/');
 

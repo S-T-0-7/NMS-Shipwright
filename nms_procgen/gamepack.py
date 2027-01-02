@@ -13,12 +13,14 @@ import functools
 import json
 import os
 
-from nms_save import gamepath
+from nms_save import gamefiles, gamepath
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# The first copy found is used. A copy built on this machine goes to data/gamecache, which git ignores.
+# The first copy found is used: the one shipped with the code, then one built on this machine
+# (data/gamecache, which git ignores), then the one imported in the app (the app's cache folder).
 PACK_PATHS = (os.path.join(REPO, "nms_procgen", "gamepack.json"),
-              os.path.join(REPO, "data", "gamecache", "gamepack.json"))
+              os.path.join(REPO, "data", "gamecache", "gamepack.json"),
+              os.path.join(gamefiles.CACHE, "gamepack.json"))
 
 
 def key(path: str) -> str:

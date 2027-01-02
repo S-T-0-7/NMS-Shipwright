@@ -18,6 +18,11 @@ from .gamefiles import CACHE, banks
 
 BUILD_FILE = os.path.join(CACHE, "build.json")
 DERIVED = ("models", "scan", "icons")  # rebuilt from game files, with no stamp of their own
+# What a re-read of the game files leaves alone: the player's own work (saved designs and Game Pass
+# save backups), the settings (including the game folder), and the copies of the game data that a
+# locked install cannot rebuild for itself. Everything else in the cache folder is extracted game
+# files, which the next use reads again.
+KEEP_ON_REREAD = ("build.json", "settings.json", "designs", "wgs_backups", "filepack.zip", "gamepack.json")
 
 
 class GameDataError(RuntimeError):
@@ -71,17 +76,24 @@ def check() -> dict:
     return {"build": now, "changed": changed, "first_run": old is None}
 
 
+def drop_extracted(folder: str) -> None:
+    """Delete the extracted game files in `folder`; KEEP_ON_REREAD stays, user's work included."""
+    for name in os.listdir(folder) if os.path.isdir(folder) else []:
+        if name in KEEP_ON_REREAD:
+            continue
+        path = os.path.join(folder, name)
+        if os.path.isdir(path):
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            os.remove(path)
+
+
 def refresh(everything: bool = False) -> dict:
     """Re-check the build; with everything=True also drop the extracted copies of game files,
     so the next use reads them from the game again (slower, but fixes a half-updated cache)."""
     check.cache_clear()
     if everything:
-        for name in os.listdir(CACHE) if os.path.isdir(CACHE) else []:
-            path = os.path.join(CACHE, name)
-            if os.path.isdir(path):
-                shutil.rmtree(path, ignore_errors=True)
-            elif name != "build.json":
-                os.remove(path)
+        drop_extracted(CACHE)
         gamefiles.forget()      # also the extract() memo, or the files just deleted are not read again
         _clear_memory()
     return check()

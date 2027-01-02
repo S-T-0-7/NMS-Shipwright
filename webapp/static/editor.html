@@ -142,6 +142,11 @@
       <div class="row"><label class="muted" style="min-width:96px">Game folder</label>
         <input id="hDir" class="mono" style="flex:1;min-width:280px" placeholder="No Man's Sky was not found">
         <button class="btn" id="hPick">Choose...</button><button class="btn" id="hDirSave">Use this folder</button></div>
+      <div class="row" style="margin-top:8px"><label class="muted" style="min-width:96px">Game copy</label>
+        <input id="hCopy" class="mono" style="flex:1;min-width:280px" placeholder="A game copy file (.zip)">
+        <button class="btn" id="hCopyPick">Choose...</button><button class="btn" id="hCopyImport">Import</button></div>
+      <p class="muted" style="margin:6px 0 0">Needed only where Windows blocks this app from reading the game, as with Game Pass.
+        The copy stands in for the game files the tool reads, so make it on a PC where the game can be read. <span id="hCopyState"></span></p>
       <div class="row" style="margin-top:8px"><button class="btn" id="hCheck" data-icon="check">Run full check</button>
         <button class="btn" id="hRefresh" data-icon="spin">Re-read game files</button>
         <span class="muted" id="hBuild"></span></div>

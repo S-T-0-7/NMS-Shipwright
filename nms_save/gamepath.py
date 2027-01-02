@@ -164,22 +164,22 @@ def _denied_message(blocked: str) -> str:
     ownership of Program Files\\WindowsApps is known to stop Game Pass games from launching, and
     on these folders the Security tab's Edit is itself denied until you do, so the advice has to
     steer clear of it. A Game Pass copy on another drive is locked the same way -- relocating it
-    does not help -- so where reading is denied we point at the Steam or GOG copy, which never is.
+    does not help -- so where reading is denied the tool works from a game copy instead, which the
+    user imports under Save > Game data (see nms_procgen/filepack.py).
     """
     base = (f"No Man's Sky is in {blocked}, but Windows is blocking this app from reading it. "
             "This is normal for the Microsoft Store / Game Pass copy, whose folder Windows locks "
             "to the game itself, not your account. ")
+    copy = ("To work without reading the game, import a game copy under Save > Game data.")
     if "WINDOWSAPPS" in blocked.upper():
         return base + ("That copy is inside the protected Program Files\\WindowsApps folder, which "
                        "cannot be opened up safely -- do not take ownership of WindowsApps, it is "
-                       "known to stop Game Pass games from launching. To use this tool, install No "
-                       "Man's Sky through Steam or GOG, which need no permission changes.")
+                       "known to stop Game Pass games from launching. " + copy)
     return base + ("You can try giving your Windows account Read access to that folder -- right-"
                    "click it > Properties > Security > Edit > Add, enter your user name, tick Read "
                    "& execute, OK -- then point the tool at it again. If Edit is itself blocked, "
                    "this copy is locked the same way the WindowsApps one is; do not take ownership "
-                   "of it (that can break Game Pass games), and use the Steam or GOG copy instead, "
-                   "which never needs this.")
+                   "of it (that can break Game Pass games). " + copy)
 
 
 def save_dir(folder: str) -> str:

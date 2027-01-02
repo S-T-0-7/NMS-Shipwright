@@ -32,16 +32,18 @@ import zipfile
 
 import numpy as np
 
-from nms_save import gamepath
+from nms_save import gamefiles, gamepath
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# The first copy found is used. A copy built on this machine goes to data/gamecache, which git ignores.
+# The first copy found is used: the one shipped with the code, then one built on this machine
+# (data/gamecache, which git ignores), then the one imported in the app (the app's cache folder).
 PACK_PATHS = (os.path.join(REPO, "nms_procgen", "filepack.zip"),
-              os.path.join(REPO, "data", "gamecache", "filepack.zip"))
+              os.path.join(REPO, "data", "gamecache", "filepack.zip"),
+              os.path.join(gamefiles.CACHE, "filepack.zip"))
 INDEX = "index.json"
 FORMAT = 3
 NO_COPY = ("the game's archives cannot be read, and there is no stored copy of the game files on this PC. "
-           "Import one built on a PC where the game can be read: python -m nms_procgen.filepack import FILE")
+           "Import one under Save > Game data, made on a PC where the game can be read.")
 SWEEP_SEEDS = (0xA547AB958C97E439, 0xDABDF53F4A1E40C3)
 TEX_QUALITY = 60     # AVIF quality of the colour maps; 55 to 70 is the useful range
 TEX_SPEED = 6        # AVIF encoder effort: slower gives a smaller file at the same quality
@@ -72,6 +74,11 @@ def _load():
                 _STATE["zip"], _STATE["index"] = z, index
                 break
     return _STATE["zip"], _STATE["index"]
+
+
+def installed_at():
+    """Where the copy this tool reads is, or None when there is none."""
+    return next((path for path in PACK_PATHS if os.path.exists(path)), None)
 
 
 def forget():

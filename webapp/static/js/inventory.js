@@ -5,7 +5,7 @@ const INV = {list: [], cur: null, data: null, sel: null};
    the inventory screen shows rather than a name on its own; anything the game has no texture
    for simply loses the image and keeps its text. */
 const itemIcon = (id, size = 64, cls = 'ico') => id
-  ? `<img class="${cls}" src="/api/icon/${encodeURIComponent(String(id).replace(/^\^/, '').split('#')[0])}.png?size=${size}"
+  ? `<img class="${cls}" src="/api/icon/${encodeURIComponent(textOnly(String(id).replace(/^\^/, '').split('#')[0]))}.png?size=${size}"
       alt="" loading="lazy" onerror="this.remove()">` : '';
 async function loadInventories() {
   if (!S.path) return;
